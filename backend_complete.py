@@ -1,0 +1,582 @@
+"""
+Complete FastAPI Backend for Cortx AI with Authentication
+"""
+
+from fastapi import FastAPI, HTTPException, Depends, Header
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, EmailStr
+from typing import List, Optional, Dict, Any
+from sqlalchemy.orm import Session
+import asyncio
+from datetime import datetime
+import os
+from dotenv import load_dotenv
+
+# Import our modules
+import database as db
+import crud
+import auth
+
+# Import research_pipeline functions lazily (inside the function that uses them)
+# from research_pipeline import (
+#     extract_links_from_response,
+#     extract_pubmed_pmc_id,
+#     fetch_metadata,
+#     get_deepseek_summary,
+#     sanitize_response
+# )
+
+load_dotenv(override=True)
+
+# Initialize Gemini client (lazy load)
+from google import genai
+from google.genai import types
+
+GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY")
+client_gemini = None  # Will be initialized on first use
+
+def get_gemini_client():
+    """Lazy initialization of Gemini client"""
+    global client_gemini
+    if client_gemini is None:
+        if not GOOGLE_API_KEY:
+            raise ValueError("GOOGLE_API_KEY not found in environment variables")
+        client_gemini = genai.Client(api_key=GOOGLE_API_KEY)
+    return client_gemini
+
+# Initialize database
+db.init_db()
+
+app = FastAPI(
+    title="Cortx AI API",
+    description="Medical Research Intelligence Platform",
+    version="1.0.0"
+)
+
+# CORS middleware
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],  # Configure for production
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+# =============================
+# PYDANTIC MODELS
+# =============================
+
+class SignupRequest(BaseModel):
+    email: EmailStr
+    full_name: str
+    specialty: str
+    years_of_experience: int
+    institution: str
+    country: str
+    license_number: Optional[str] = None
+
+
+class SendOTPRequest(BaseModel):
+    email: EmailStr
+
+
+class VerifyOTPRequest(BaseModel):
+    email: EmailStr
+    code: str
+
+
+class TokenResponse(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    user: dict
+
+
+class UserResponse(BaseModel):
+    id: str
+    email: str
+    full_name: str
+    specialty: str
+    years_of_experience: int
+    institution: str
+    country: str
+    created_at: datetime
+
+
+class ConversationCreate(BaseModel):
+    title: Optional[str] = "New Conversation"
+
+
+class ConversationUpdate(BaseModel):
+    title: str
+
+
+class ConversationResponse(BaseModel):
+    id: str
+    title: str
+    created_at: datetime
+    updated_at: datetime
+    message_count: int
+
+
+class MessageResponse(BaseModel):
+    id: str
+    role: str
+    content: str
+    context_summary: Optional[str]
+    pmid_list: Optional[List[str]]
+    references: Optional[List[dict]]
+    timing: Optional[dict]
+    created_at: datetime
+
+
+class QueryRequest(BaseModel):
+    query: str
+
+
+class Reference(BaseModel):
+    id: str
+    title: str
+    authors: str
+    journal: str
+    citations: int
+    h_index: Optional[int]
+    quartile: Optional[str]
+    journal_type: Optional[str]
+    doi: Optional[str]
+    date_of_publishing: Optional[str]
+
+
+# =============================
+# DEPENDENCY: AUTH
+# =============================
+
+async def get_current_user(
+    authorization: Optional[str] = Header(None),
+    db_session: Session = Depends(db.get_db)
+) -> db.User:
+    """Dependency to get current authenticated user"""
+    if not authorization or not authorization.startswith("Bearer "):
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    
+    token = authorization.replace("Bearer ", "")
+    user_id = auth.get_user_from_token(token)
+    
+    if not user_id:
+        raise HTTPException(status_code=401, detail="Invalid token")
+    
+    user = crud.get_user_by_id(db_session, user_id)
+    if not user:
+        raise HTTPException(status_code=401, detail="User not found")
+    
+    return user
+
+
+# =============================
+# AUTHENTICATION ENDPOINTS
+# =============================
+
+@app.post("/api/auth/signup", response_model=dict)
+async def signup(request: SignupRequest, db_session: Session = Depends(db.get_db)):
+    """
+    Register a new doctor/user
+    Does NOT send OTP yet - user must verify email separately
+    """
+    # Check if user already exists
+    existing_user = crud.get_user_by_email(db_session, request.email)
+    if existing_user:
+        raise HTTPException(status_code=400, detail="Email already registered")
+    
+    # Create user
+    try:
+        user = crud.create_user(
+            db_session,
+            email=request.email,
+            full_name=request.full_name,
+            specialty=request.specialty,
+            years_of_experience=request.years_of_experience,
+            institution=request.institution,
+            country=request.country,
+            license_number=request.license_number
+        )
+        
+        return {
+            "message": "Account created successfully. Please verify your email.",
+            "user_id": user.id,
+            "email": user.email
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to create account: {str(e)}")
+
+
+@app.post("/api/auth/send-otp", response_model=dict)
+async def send_otp(request: SendOTPRequest, db_session: Session = Depends(db.get_db)):
+    """Send OTP to user's email"""
+    # Check if user exists
+    user = crud.get_user_by_email(db_session, request.email)
+    if not user:
+        raise HTTPException(status_code=404, detail="Email not registered")
+    
+    # Create OTP
+    otp, code = crud.create_otp(db_session, request.email)
+    
+    # Send email
+    email_sent = auth.send_otp_email(request.email, code, user.full_name)
+    
+    if not email_sent:
+        raise HTTPException(status_code=500, detail="Failed to send OTP email")
+    
+    return {
+        "message": "OTP sent successfully",
+        "email": request.email,
+        "expires_in": "10 minutes"
+    }
+
+
+@app.post("/api/auth/verify-otp", response_model=TokenResponse)
+async def verify_otp(request: VerifyOTPRequest, db_session: Session = Depends(db.get_db)):
+    """Verify OTP and return access token"""
+    # Verify OTP
+    valid = crud.verify_otp(db_session, request.email, request.code)
+    
+    if not valid:
+        raise HTTPException(status_code=400, detail="Invalid or expired OTP")
+    
+    # Get user
+    user = crud.get_user_by_email(db_session, request.email)
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    # Update last login
+    crud.update_last_login(db_session, user.id)
+    
+    # Create access token
+    token = auth.create_access_token({"user_id": user.id, "email": user.email})
+    
+    return TokenResponse(
+        access_token=token,
+        user={
+            "id": user.id,
+            "email": user.email,
+            "full_name": user.full_name,
+            "specialty": user.specialty,
+            "institution": user.institution
+        }
+    )
+
+
+@app.get("/api/auth/me", response_model=UserResponse)
+async def get_current_user_info(current_user: db.User = Depends(get_current_user)):
+    """Get current authenticated user info"""
+    return UserResponse(
+        id=current_user.id,
+        email=current_user.email,
+        full_name=current_user.full_name,
+        specialty=current_user.specialty,
+        years_of_experience=current_user.years_of_experience,
+        institution=current_user.institution,
+        country=current_user.country,
+        created_at=current_user.created_at
+    )
+
+
+@app.post("/api/auth/logout")
+async def logout():
+    """Logout (client should delete token)"""
+    return {"message": "Logged out successfully"}
+
+
+# =============================
+# CONVERSATION ENDPOINTS
+# =============================
+
+@app.post("/api/conversations", response_model=ConversationResponse)
+async def create_conversation(
+    request: ConversationCreate,
+    current_user: db.User = Depends(get_current_user),
+    db_session: Session = Depends(db.get_db)
+):
+    """Create a new conversation"""
+    conversation = crud.create_conversation(
+        db_session,
+        user_id=current_user.id,
+        title=request.title
+    )
+    
+    return ConversationResponse(
+        id=conversation.id,
+        title=conversation.title,
+        created_at=conversation.created_at,
+        updated_at=conversation.updated_at,
+        message_count=0
+    )
+
+
+@app.get("/api/conversations", response_model=List[ConversationResponse])
+async def list_conversations(
+    current_user: db.User = Depends(get_current_user),
+    db_session: Session = Depends(db.get_db)
+):
+    """Get all user's conversations"""
+    conversations = crud.get_user_conversations(db_session, current_user.id)
+    
+    return [
+        ConversationResponse(
+            id=conv.id,
+            title=conv.title,
+            created_at=conv.created_at,
+            updated_at=conv.updated_at,
+            message_count=len(conv.messages)
+        )
+        for conv in conversations
+    ]
+
+
+@app.get("/api/conversations/{conversation_id}", response_model=dict)
+async def get_conversation(
+    conversation_id: str,
+    current_user: db.User = Depends(get_current_user),
+    db_session: Session = Depends(db.get_db)
+):
+    """Get conversation with all messages"""
+    conversation = crud.get_conversation_by_id(db_session, conversation_id, current_user.id)
+    
+    if not conversation:
+        raise HTTPException(status_code=404, detail="Conversation not found")
+    
+    messages = crud.get_conversation_messages(db_session, conversation_id)
+    
+    return {
+        "id": conversation.id,
+        "title": conversation.title,
+        "created_at": conversation.created_at.isoformat(),
+        "updated_at": conversation.updated_at.isoformat(),
+        "messages": [
+            MessageResponse(
+                id=msg.id,
+                role=msg.role,
+                content=msg.content,
+                context_summary=msg.context_summary,
+                pmid_list=msg.pmid_list,
+                references=msg.references,
+                timing=msg.timing,
+                created_at=msg.created_at
+            )
+            for msg in messages
+        ]
+    }
+
+
+@app.patch("/api/conversations/{conversation_id}", response_model=ConversationResponse)
+async def update_conversation(
+    conversation_id: str,
+    request: ConversationUpdate,
+    current_user: db.User = Depends(get_current_user),
+    db_session: Session = Depends(db.get_db)
+):
+    """Update conversation title"""
+    conversation = crud.update_conversation_title(
+        db_session,
+        conversation_id,
+        current_user.id,
+        request.title
+    )
+    
+    if not conversation:
+        raise HTTPException(status_code=404, detail="Conversation not found")
+    
+    return ConversationResponse(
+        id=conversation.id,
+        title=conversation.title,
+        created_at=conversation.created_at,
+        updated_at=conversation.updated_at,
+        message_count=len(conversation.messages)
+    )
+
+
+@app.delete("/api/conversations/{conversation_id}")
+async def delete_conversation(
+    conversation_id: str,
+    current_user: db.User = Depends(get_current_user),
+    db_session: Session = Depends(db.get_db)
+):
+    """Delete a conversation"""
+    deleted = crud.delete_conversation(db_session, conversation_id, current_user.id)
+    
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Conversation not found")
+    
+    return {"message": "Conversation deleted successfully"}
+
+
+# =============================
+# QUERY ENDPOINT (Non-streaming for now)
+# =============================
+
+@app.post("/api/conversations/{conversation_id}/query")
+async def query_conversation(
+    conversation_id: str,
+    request: QueryRequest,
+    current_user: db.User = Depends(get_current_user),
+    db_session: Session = Depends(db.get_db)
+):
+    """Process a query in a conversation"""
+    import time
+    import re
+    
+    # Import research_pipeline functions lazily
+    from research_pipeline import (
+        extract_links_from_response,
+        extract_pubmed_pmc_id,
+        fetch_metadata,
+        get_deepseek_summary,
+        sanitize_response
+    )
+    
+    # Verify conversation ownership
+    conversation = crud.get_conversation_by_id(db_session, conversation_id, current_user.id)
+    if not conversation:
+        raise HTTPException(status_code=404, detail="Conversation not found")
+    
+    # Save user message
+    user_message = crud.create_message(
+        db_session,
+        conversation_id,
+        "user",
+        request.query
+    )
+    
+    # Get context from last assistant message
+    last_msg = crud.get_last_assistant_message(db_session, conversation_id)
+    context = last_msg.context_summary if last_msg else None
+    
+    # Construct prompt
+    if context:
+        full_prompt = (
+            f"CONTEXT FROM PREVIOUS TURN:{context}\n\n"
+            f"Question: {request.query}\n\n"
+            f"IMPORTANT: Use ONLY PubMed and PubMed Central sources for grounding."
+        )
+    else:
+        full_prompt = (
+            f"Question: {request.query}\n\n"
+            f"IMPORTANT: Use ONLY PubMed and PubMed Central sources for grounding."
+        )
+    
+    # Query Gemini
+    gemini_start = time.time()
+    grounding_tool = types.Tool(google_search=types.GoogleSearch())
+    config = types.GenerateContentConfig(tools=[grounding_tool])
+    
+    client = get_gemini_client()
+    gemini_response = client.models.generate_content(
+        model="gemini-2.0-flash-exp",
+        contents=full_prompt,
+        config=config,
+    )
+    
+    raw_response_text = sanitize_response(gemini_response.text)
+    gemini_time = time.time() - gemini_start
+    
+    # Extract links
+    link_extract_start = time.time()
+    all_links = await extract_links_from_response(gemini_response)
+    resolved_links = [
+        link for link in all_links
+        if re.search(r"(?:pubmed\.ncbi\.nlm\.nih\.gov|pmc\.ncbi\.nlm\.nih\.gov)", link, re.IGNORECASE)
+    ]
+    
+    pmid_list = []
+    for link in resolved_links:
+        pid = extract_pubmed_pmc_id(link)
+        if pid and pid not in pmid_list:
+            pmid_list.append(pid)
+    
+    link_extract_time = time.time() - link_extract_start
+    
+    # Fetch metadata
+    metadata_start = time.time()
+    pmid_only = [pid for pid in pmid_list if pid.startswith("PMID:")]
+    pmc_only = [pid for pid in pmid_list if pid.startswith("PMC")]
+    
+    initial_batch = pmid_only[:3] if pmid_only else pmid_list[:3]
+    remaining_batch = pmid_only[3:] + pmc_only if pmid_only else pmid_list[3:]
+    
+    initial_metadata = []
+    if initial_batch:
+        initial_metadata = await fetch_metadata([pid.replace("PMID:", "") for pid in initial_batch])
+    
+    remaining_metadata = []
+    if remaining_batch:
+        remaining_metadata = await fetch_metadata([pid.replace("PMID:", "") for pid in remaining_batch])
+    
+    metadata_records = initial_metadata + remaining_metadata
+    metadata_time = time.time() - metadata_start
+    
+    # Generate context
+    deepseek_start = time.time()
+    context_summary = get_deepseek_summary(request.query, raw_response_text, context or "")
+    deepseek_time = time.time() - deepseek_start
+    
+    # Save assistant message
+    assistant_message = crud.create_message(
+        db_session,
+        conversation_id,
+        "assistant",
+        raw_response_text,
+        context_summary=context_summary,
+        pmid_list=pmid_list,
+        references=metadata_records,
+        timing={
+            "gemini_query": round(gemini_time, 2),
+            "link_extraction": round(link_extract_time, 4),
+            "metadata_fetch": round(metadata_time, 2),
+            "deepseek_summary": round(deepseek_time, 2),
+            "total": round(gemini_time + link_extract_time + metadata_time + deepseek_time, 2)
+        }
+    )
+    
+    return {
+        "user_message_id": user_message.id,
+        "assistant_message_id": assistant_message.id,
+        "answer": raw_response_text,
+        "references": metadata_records,
+        "pmid_list": pmid_list,
+        "context_summary": context_summary,
+        "timing": assistant_message.timing
+    }
+
+
+# =============================
+# HEALTH & ROOT
+# =============================
+
+@app.get("/")
+async def root():
+    """Root endpoint"""
+    return {
+        "app": "Cortx AI",
+        "version": "1.0.0",
+        "status": "running"
+    }
+
+
+@app.get("/api/health")
+async def health_check():
+    """Detailed health check"""
+    return {
+        "status": "healthy",
+        "timestamp": datetime.utcnow().isoformat(),
+        "services": {
+            "gemini": "configured" if GOOGLE_API_KEY else "missing",
+            "deepseek": "configured" if os.getenv("OPENROUTER_API_KEY") else "missing",
+            "pubmed": "available",
+            "database": "connected",
+            "email": "configured" if os.getenv("SMTP_USER") else "not configured"
+        }
+    }
+
+
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run(app, host="0.0.0.0", port=8000)
