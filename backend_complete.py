@@ -2,12 +2,15 @@
 Complete FastAPI Backend for Cortx AI with Authentication
 """
 
-from fastapi import FastAPI, HTTPException, Depends, Header
+from fastapi import FastAPI, HTTPException, Depends, Header, BackgroundTasks
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, EmailStr
 from typing import List, Optional, Dict, Any
 from sqlalchemy.orm import Session
 import asyncio
+import json
+import uuid
 from datetime import datetime
 import os
 from dotenv import load_dotenv
@@ -46,6 +49,9 @@ def get_gemini_client():
 
 # Initialize database
 db.init_db()
+
+# Task storage for background processing
+task_storage: Dict[str, Dict[str, Any]] = {}
 
 app = FastAPI(
     title="Cortx AI API",
@@ -413,14 +419,231 @@ async def delete_conversation(
 # QUERY ENDPOINT (Non-streaming for now)
 # =============================
 
+def process_query_background(
+    task_id: str,
+    conversation_id: str,
+    user_id: str,
+    query: str,
+    user_message_id: str
+):
+    """Background task to process the query"""
+    import time
+    import re
+    
+    # Import research_pipeline functions lazily
+    from research_pipeline import (
+        extract_links_from_response,
+        extract_pubmed_pmc_id,
+        fetch_metadata,
+        get_deepseek_summary,
+        sanitize_response
+    )
+    
+    # Create new DB session for background task
+    db_session = next(db.get_db())
+    
+    try:
+        task_storage[task_id]["status"] = "processing"
+        
+        # Get context from last assistant message
+        last_msg = crud.get_last_assistant_message(db_session, conversation_id)
+        context = last_msg.context_summary if last_msg else None
+        
+        # Construct prompt
+        if context:
+            full_prompt = (
+                f"CONTEXT FROM PREVIOUS TURN:{context}\n\n"
+                f"Question: {query}\n\n"
+                f"IMPORTANT: Use ONLY PubMed and PubMed Central sources for grounding."
+            )
+        else:
+            full_prompt = (
+                f"Question: {query}\n\n"
+                f"IMPORTANT: Use ONLY PubMed and PubMed Central sources for grounding."
+            )
+        
+        # Query Gemini
+        gemini_start = time.time()
+        grounding_tool = types.Tool(google_search=types.GoogleSearch())
+        config = types.GenerateContentConfig(tools=[grounding_tool])
+        
+        client = get_gemini_client()
+        gemini_response = client.models.generate_content(
+            model="gemini-2.0-flash-exp",
+            contents=full_prompt,
+            config=config,
+        )
+        
+        raw_response_text = sanitize_response(gemini_response.text)
+        gemini_time = time.time() - gemini_start
+        
+        # Extract links (pass the full response object)
+        link_extract_start = time.time()
+        
+        # Import asyncio for running async functions in background
+        import asyncio
+        loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(loop)
+        
+        grounding_links = loop.run_until_complete(extract_links_from_response(gemini_response))
+        link_extract_time = time.time() - link_extract_start
+        
+        # Extract PMIDs
+        pmid_list = []
+        for link in grounding_links:
+            pub_id = extract_pubmed_pmc_id(link)
+            if pub_id:
+                pmid_list.append(pub_id)
+        
+        # Fetch metadata
+        metadata_start = time.time()
+        pmid_only = [pid for pid in pmid_list if pid.startswith("PMID:")]
+        pmc_only = [pid for pid in pmid_list if pid.startswith("PMC")]
+        
+        initial_batch = pmid_only[:3] if pmid_only else pmid_list[:3]
+        remaining_batch = pmid_only[3:] + pmc_only if pmid_only else pmid_list[3:]
+        
+        initial_metadata = []
+        if initial_batch:
+            initial_metadata = loop.run_until_complete(
+                fetch_metadata([pid.replace("PMID:", "") for pid in initial_batch])
+            )
+        
+        remaining_metadata = []
+        if remaining_batch:
+            remaining_metadata = loop.run_until_complete(
+                fetch_metadata([pid.replace("PMID:", "") for pid in remaining_batch])
+            )
+        
+        loop.close()
+        
+        metadata_records = initial_metadata + remaining_metadata
+        metadata_time = time.time() - metadata_start
+        
+        # Generate context
+        deepseek_start = time.time()
+        context_summary = get_deepseek_summary(query, raw_response_text, context or "")
+        deepseek_time = time.time() - deepseek_start
+        
+        # Save assistant message
+        assistant_message = crud.create_message(
+            db_session,
+            conversation_id,
+            "assistant",
+            raw_response_text,
+            context_summary=context_summary,
+            pmid_list=pmid_list,
+            references=metadata_records,
+            timing={
+                "gemini_query": round(gemini_time, 2),
+                "link_extraction": round(link_extract_time, 4),
+                "metadata_fetch": round(metadata_time, 2),
+                "deepseek_summary": round(deepseek_time, 2),
+                "total": round(gemini_time + link_extract_time + metadata_time + deepseek_time, 2)
+            }
+        )
+        
+        # Update task storage
+        task_storage[task_id].update({
+            "status": "completed",
+            "result": {
+                "user_message_id": user_message_id,
+                "assistant_message_id": assistant_message.id,
+                "answer": raw_response_text,
+                "references": metadata_records,
+                "pmid_list": pmid_list,
+                "context_summary": context_summary,
+                "timing": assistant_message.timing
+            }
+        })
+        
+    except Exception as e:
+        task_storage[task_id].update({
+            "status": "error",
+            "error": str(e)
+        })
+    finally:
+        db_session.close()
+
+
 @app.post("/api/conversations/{conversation_id}/query")
 async def query_conversation(
+    conversation_id: str,
+    request: QueryRequest,
+    background_tasks: BackgroundTasks,
+    current_user: db.User = Depends(get_current_user),
+    db_session: Session = Depends(db.get_db)
+):
+    """Submit a query for background processing"""
+    # Verify conversation ownership
+    conversation = crud.get_conversation_by_id(db_session, conversation_id, current_user.id)
+    if not conversation:
+        raise HTTPException(status_code=404, detail="Conversation not found")
+    
+    # Save user message immediately
+    user_message = crud.create_message(
+        db_session,
+        conversation_id,
+        "user",
+        request.query
+    )
+    
+    # Create task ID
+    task_id = str(uuid.uuid4())
+    task_storage[task_id] = {
+        "status": "pending",
+        "conversation_id": conversation_id,
+        "user_message_id": user_message.id,
+        "created_at": datetime.utcnow().isoformat()
+    }
+    
+    # Add background task
+    background_tasks.add_task(
+        process_query_background,
+        task_id,
+        conversation_id,
+        current_user.id,
+        request.query,
+        user_message.id
+    )
+    
+    return {
+        "task_id": task_id,
+        "user_message_id": user_message.id,
+        "status": "pending"
+    }
+
+
+@app.get("/api/tasks/{task_id}")
+async def get_task_status(
+    task_id: str,
+    current_user: db.User = Depends(get_current_user)
+):
+    """Get the status of a background task"""
+    if task_id not in task_storage:
+        raise HTTPException(status_code=404, detail="Task not found")
+    
+    task = task_storage[task_id]
+    return {
+        "task_id": task_id,
+        "status": task["status"],
+        "result": task.get("result"),
+        "error": task.get("error")
+    }
+
+
+# =============================
+# SSE STREAMING ENDPOINT
+# =============================
+
+@app.post("/api/conversations/{conversation_id}/stream")
+async def stream_query_conversation(
     conversation_id: str,
     request: QueryRequest,
     current_user: db.User = Depends(get_current_user),
     db_session: Session = Depends(db.get_db)
 ):
-    """Process a query in a conversation"""
+    """Stream a query response in real-time using Server-Sent Events"""
     import time
     import re
     
@@ -438,113 +661,164 @@ async def query_conversation(
     if not conversation:
         raise HTTPException(status_code=404, detail="Conversation not found")
     
-    # Save user message
-    user_message = crud.create_message(
-        db_session,
-        conversation_id,
-        "user",
-        request.query
-    )
+    async def event_generator():
+        try:
+            # Send start event
+            yield f"data: {json.dumps({'type': 'start', 'timestamp': time.time()})}\n\n"
+            
+            # Save user message
+            user_message = crud.create_message(
+                db_session,
+                conversation_id,
+                "user",
+                request.query
+            )
+            
+            yield f"data: {json.dumps({'type': 'user_message_saved', 'id': user_message.id})}\n\n"
+            
+            # Get context from last assistant message
+            last_msg = crud.get_last_assistant_message(db_session, conversation_id)
+            context = last_msg.context_summary if last_msg else None
+            
+            # Construct prompt
+            if context:
+                full_prompt = (
+                    f"CONTEXT FROM PREVIOUS TURN:{context}\n\n"
+                    f"Question: {request.query}\n\n"
+                    f"IMPORTANT: Use ONLY PubMed and PubMed Central sources for grounding."
+                )
+            else:
+                full_prompt = (
+                    f"Question: {request.query}\n\n"
+                    f"IMPORTANT: Use ONLY PubMed and PubMed Central sources for grounding."
+                )
+            
+            # Stream Gemini response
+            gemini_start = time.time()
+            grounding_tool = types.Tool(google_search=types.GoogleSearch())
+            config = types.GenerateContentConfig(tools=[grounding_tool])
+            
+            client = get_gemini_client()
+            
+            # Use generate_content_stream for streaming
+            response_stream = client.models.generate_content_stream(
+                model="gemini-2.0-flash-exp",
+                contents=full_prompt,
+                config=config,
+            )
+            
+            full_response_text = ""
+            
+            # Stream chunks to client
+            for chunk in response_stream:
+                if chunk.text:
+                    full_response_text += chunk.text
+                    yield f"data: {json.dumps({'type': 'content', 'chunk': chunk.text})}\n\n"
+                    await asyncio.sleep(0)  # Allow other tasks to run
+            
+            raw_response_text = sanitize_response(full_response_text)
+            gemini_time = time.time() - gemini_start
+            
+            yield f"data: {json.dumps({'type': 'content_done', 'time': round(gemini_time, 2)})}\n\n"
+            
+            # Extract links in background
+            yield f"data: {json.dumps({'type': 'processing', 'stage': 'extracting_links'})}\n\n"
+            
+            link_extract_start = time.time()
+            # Note: We need to reconstruct the response object for link extraction
+            # For now, we'll extract from the text using regex
+            all_links = []
+            # Extract PubMed/PMC links from the sanitized response
+            import re
+            pubmed_pattern = r'https?://(?:www\.)?(?:pubmed\.ncbi\.nlm\.nih\.gov|pmc\.ncbi\.nlm\.nih\.gov)/[^\s\)\"\'<>]+'
+            all_links = re.findall(pubmed_pattern, raw_response_text)
+            
+            resolved_links = [
+                link for link in all_links
+                if re.search(r"(?:pubmed\.ncbi\.nlm\.nih\.gov|pmc\.ncbi\.nlm\.nih\.gov)", link, re.IGNORECASE)
+            ]
+            
+            pmid_list = []
+            for link in resolved_links:
+                pid = extract_pubmed_pmc_id(link)
+                if pid and pid not in pmid_list:
+                    pmid_list.append(pid)
+            
+            link_extract_time = time.time() - link_extract_start
+            
+            yield f"data: {json.dumps({'type': 'links_extracted', 'count': len(pmid_list), 'time': round(link_extract_time, 4)})}\n\n"
+            
+            # Fetch metadata
+            yield f"data: {json.dumps({'type': 'processing', 'stage': 'fetching_metadata'})}\n\n"
+            
+            metadata_start = time.time()
+            pmid_only = [pid for pid in pmid_list if pid.startswith("PMID:")]
+            pmc_only = [pid for pid in pmid_list if pid.startswith("PMC")]
+            
+            initial_batch = pmid_only[:3] if pmid_only else pmid_list[:3]
+            remaining_batch = pmid_only[3:] + pmc_only if pmid_only else pmid_list[3:]
+            
+            initial_metadata = []
+            if initial_batch:
+                initial_metadata = await fetch_metadata([pid.replace("PMID:", "") for pid in initial_batch])
+                # Stream each reference as it's fetched
+                for ref in initial_metadata:
+                    yield f"data: {json.dumps({'type': 'reference', 'data': ref})}\n\n"
+            
+            remaining_metadata = []
+            if remaining_batch:
+                remaining_metadata = await fetch_metadata([pid.replace("PMID:", "") for pid in remaining_batch])
+                for ref in remaining_metadata:
+                    yield f"data: {json.dumps({'type': 'reference', 'data': ref})}\n\n"
+            
+            metadata_records = initial_metadata + remaining_metadata
+            metadata_time = time.time() - metadata_start
+            
+            yield f"data: {json.dumps({'type': 'metadata_done', 'count': len(metadata_records), 'time': round(metadata_time, 2)})}\n\n"
+            
+            # Generate context summary
+            yield f"data: {json.dumps({'type': 'processing', 'stage': 'generating_summary'})}\n\n"
+            
+            deepseek_start = time.time()
+            context_summary = get_deepseek_summary(request.query, raw_response_text, context or "")
+            deepseek_time = time.time() - deepseek_start
+            
+            yield f"data: {json.dumps({'type': 'summary_done', 'time': round(deepseek_time, 2)})}\n\n"
+            
+            # Save assistant message
+            assistant_message = crud.create_message(
+                db_session,
+                conversation_id,
+                "assistant",
+                raw_response_text,
+                context_summary=context_summary,
+                pmid_list=pmid_list,
+                references=metadata_records,
+                timing={
+                    "gemini_query": round(gemini_time, 2),
+                    "link_extraction": round(link_extract_time, 4),
+                    "metadata_fetch": round(metadata_time, 2),
+                    "deepseek_summary": round(deepseek_time, 2),
+                    "total": round(gemini_time + link_extract_time + metadata_time + deepseek_time, 2)
+                }
+            )
+            
+            # Send completion event with all data
+            yield f"data: {json.dumps({'type': 'done', 'message_id': assistant_message.id, 'timing': assistant_message.timing})}\n\n"
+            
+        except Exception as e:
+            # Send error event
+            yield f"data: {json.dumps({'type': 'error', 'message': str(e)})}\n\n"
     
-    # Get context from last assistant message
-    last_msg = crud.get_last_assistant_message(db_session, conversation_id)
-    context = last_msg.context_summary if last_msg else None
-    
-    # Construct prompt
-    if context:
-        full_prompt = (
-            f"CONTEXT FROM PREVIOUS TURN:{context}\n\n"
-            f"Question: {request.query}\n\n"
-            f"IMPORTANT: Use ONLY PubMed and PubMed Central sources for grounding."
-        )
-    else:
-        full_prompt = (
-            f"Question: {request.query}\n\n"
-            f"IMPORTANT: Use ONLY PubMed and PubMed Central sources for grounding."
-        )
-    
-    # Query Gemini
-    gemini_start = time.time()
-    grounding_tool = types.Tool(google_search=types.GoogleSearch())
-    config = types.GenerateContentConfig(tools=[grounding_tool])
-    
-    client = get_gemini_client()
-    gemini_response = client.models.generate_content(
-        model="gemini-2.0-flash-exp",
-        contents=full_prompt,
-        config=config,
-    )
-    
-    raw_response_text = sanitize_response(gemini_response.text)
-    gemini_time = time.time() - gemini_start
-    
-    # Extract links
-    link_extract_start = time.time()
-    all_links = await extract_links_from_response(gemini_response)
-    resolved_links = [
-        link for link in all_links
-        if re.search(r"(?:pubmed\.ncbi\.nlm\.nih\.gov|pmc\.ncbi\.nlm\.nih\.gov)", link, re.IGNORECASE)
-    ]
-    
-    pmid_list = []
-    for link in resolved_links:
-        pid = extract_pubmed_pmc_id(link)
-        if pid and pid not in pmid_list:
-            pmid_list.append(pid)
-    
-    link_extract_time = time.time() - link_extract_start
-    
-    # Fetch metadata
-    metadata_start = time.time()
-    pmid_only = [pid for pid in pmid_list if pid.startswith("PMID:")]
-    pmc_only = [pid for pid in pmid_list if pid.startswith("PMC")]
-    
-    initial_batch = pmid_only[:3] if pmid_only else pmid_list[:3]
-    remaining_batch = pmid_only[3:] + pmc_only if pmid_only else pmid_list[3:]
-    
-    initial_metadata = []
-    if initial_batch:
-        initial_metadata = await fetch_metadata([pid.replace("PMID:", "") for pid in initial_batch])
-    
-    remaining_metadata = []
-    if remaining_batch:
-        remaining_metadata = await fetch_metadata([pid.replace("PMID:", "") for pid in remaining_batch])
-    
-    metadata_records = initial_metadata + remaining_metadata
-    metadata_time = time.time() - metadata_start
-    
-    # Generate context
-    deepseek_start = time.time()
-    context_summary = get_deepseek_summary(request.query, raw_response_text, context or "")
-    deepseek_time = time.time() - deepseek_start
-    
-    # Save assistant message
-    assistant_message = crud.create_message(
-        db_session,
-        conversation_id,
-        "assistant",
-        raw_response_text,
-        context_summary=context_summary,
-        pmid_list=pmid_list,
-        references=metadata_records,
-        timing={
-            "gemini_query": round(gemini_time, 2),
-            "link_extraction": round(link_extract_time, 4),
-            "metadata_fetch": round(metadata_time, 2),
-            "deepseek_summary": round(deepseek_time, 2),
-            "total": round(gemini_time + link_extract_time + metadata_time + deepseek_time, 2)
+    return StreamingResponse(
+        event_generator(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no"  # Disable nginx buffering
         }
     )
-    
-    return {
-        "user_message_id": user_message.id,
-        "assistant_message_id": assistant_message.id,
-        "answer": raw_response_text,
-        "references": metadata_records,
-        "pmid_list": pmid_list,
-        "context_summary": context_summary,
-        "timing": assistant_message.timing
-    }
 
 
 # =============================

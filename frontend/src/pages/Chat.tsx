@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../contexts/AuthContext';
-import type { Conversation, Message, QueryResponse } from '../types/index';
+import { useChat } from '../contexts/ChatContext';
+import type { Conversation, Message } from '../types/index';
 import api from '../utils/axios';
 import { API_ENDPOINTS } from '../config/api';
 import Sidebar from '../components/Sidebar';
@@ -9,12 +10,14 @@ import ChatInput from '../components/ChatInput';
 
 const Chat: React.FC = () => {
   const { user, logout } = useAuth();
+  const { messageCache, updateMessageCache } = useChat();
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [currentConversation, setCurrentConversation] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
-  const [loading, setLoading] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const activeRequestsRef = useRef<Map<string, AbortController>>(new Map());
+  const activePollsRef = useRef<Map<string, ReturnType<typeof setInterval>>>(new Map()); // Track active polling intervals
 
   // Load conversations on mount
   useEffect(() => {
@@ -24,7 +27,18 @@ const Chat: React.FC = () => {
   // Load messages when conversation changes
   useEffect(() => {
     if (currentConversation) {
+      // Always load from backend on conversation change
       loadMessages(currentConversation);
+      
+      // Check for pending tasks in localStorage
+      const storedTasks = localStorage.getItem(`pending_tasks_${currentConversation}`);
+      if (storedTasks) {
+        const tasks = JSON.parse(storedTasks);
+        tasks.forEach((taskId: string) => {
+          // Resume polling for this task
+          startPolling(taskId, currentConversation);
+        });
+      }
     } else {
       setMessages([]);
     }
@@ -34,6 +48,16 @@ const Chat: React.FC = () => {
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
+
+  // Cleanup on unmount - abort all active requests and polls
+  useEffect(() => {
+    return () => {
+      activeRequestsRef.current.forEach(controller => controller.abort());
+      activeRequestsRef.current.clear();
+      activePollsRef.current.forEach(interval => clearInterval(interval));
+      activePollsRef.current.clear();
+    };
+  }, []);
 
   const loadConversations = async () => {
     try {
@@ -47,7 +71,10 @@ const Chat: React.FC = () => {
   const loadMessages = async (conversationId: string) => {
     try {
       const response = await api.get(API_ENDPOINTS.conversation(conversationId));
-      setMessages(response.data.messages);
+      const loadedMessages = response.data.messages;
+      setMessages(loadedMessages);
+      // Update cache in context
+      updateMessageCache(conversationId, loadedMessages);
     } catch (error) {
       console.error('Failed to load messages:', error);
     }
@@ -100,58 +127,72 @@ const Chat: React.FC = () => {
   };
 
   const sendMessageToConversation = async (conversationId: string, query: string) => {
-    setLoading(true);
-
     // Add user message immediately
     const userMessage: Message = {
-      id: 'temp-' + Date.now(),
+      id: 'temp-user-' + Date.now(),
       role: 'user',
       content: query,
       created_at: new Date().toISOString(),
     };
-    setMessages((prev) => [...prev, userMessage]);
+    
+    // Update messages and cache
+    const updateMessages = (updater: (prev: Message[]) => Message[]) => {
+      setMessages(prev => {
+        const updated = updater(prev);
+        // Update cache in context for this conversation
+        updateMessageCache(conversationId, updated);
+        return updated;
+      });
+    };
+
+    updateMessages(prev => [...prev, userMessage]);
 
     // Add loading placeholder for assistant
+    const loadingMessageId = 'loading-' + Date.now();
     const loadingMessage: Message = {
-      id: 'loading',
+      id: loadingMessageId,
       role: 'assistant',
-      content: '...',
+      content: 'Thinking...',
       created_at: new Date().toISOString(),
     };
-    setMessages((prev) => [...prev, loadingMessage]);
+    updateMessages(prev => [...prev, loadingMessage]);
+
+    // Create abort controller for this request
+    const abortController = new AbortController();
+    const requestId = Date.now().toString();
+    activeRequestsRef.current.set(requestId, abortController);
 
     try {
-      const response = await api.post<QueryResponse>(
+      // Submit task
+      const taskResponse = await api.post(
         API_ENDPOINTS.query(conversationId),
-        { query }
+        { query },
+        { signal: abortController.signal }
       );
 
-      // Remove loading message and add real response
-      setMessages((prev) => {
-        const filtered = prev.filter((m) => m.id !== 'loading');
-        
-        const assistantMessage: Message = {
-          id: response.data.assistant_message_id,
-          role: 'assistant',
-          content: response.data.answer,
-          references: response.data.references,
-          pmid_list: response.data.pmid_list,
-          context_summary: response.data.context_summary,
-          timing: response.data.timing,
-          created_at: new Date().toISOString(),
-        };
-        
-        return [...filtered, assistantMessage];
-      });
+      const taskId = taskResponse.data.task_id;
+      
+      // Store task ID in localStorage for recovery on refresh
+      const storedTasks = localStorage.getItem(`pending_tasks_${conversationId}`);
+      const tasks = storedTasks ? JSON.parse(storedTasks) : [];
+      tasks.push(taskId);
+      localStorage.setItem(`pending_tasks_${conversationId}`, JSON.stringify(tasks));
 
-      // Refresh conversations to update title
-      loadConversations();
-    } catch (error) {
+      // Start polling
+      startPolling(taskId, conversationId, loadingMessageId);
+
+    } catch (error: any) {
+      // Don't show error if request was aborted (navigation)
+      if (error.name === 'CanceledError' || error.code === 'ERR_CANCELED') {
+        console.log('Request canceled due to navigation');
+        return;
+      }
+
       console.error('Failed to send message:', error);
       
       // Remove loading message and show error
-      setMessages((prev) => {
-        const filtered = prev.filter((m) => m.id !== 'loading');
+      updateMessages(prev => {
+        const filtered = prev.filter((m) => m.id !== loadingMessageId);
         
         const errorMessage: Message = {
           id: 'error-' + Date.now(),
@@ -163,8 +204,100 @@ const Chat: React.FC = () => {
         return [...filtered, errorMessage];
       });
     } finally {
-      setLoading(false);
+      activeRequestsRef.current.delete(requestId);
     }
+  };
+
+  const startPolling = (taskId: string, conversationId: string, loadingMessageId?: string) => {
+    // Don't start if already polling
+    if (activePollsRef.current.has(taskId)) {
+      return;
+    }
+
+    const updateMessages = (updater: (prev: Message[]) => Message[]) => {
+      setMessages(prev => {
+        const updated = updater(prev);
+        updateMessageCache(conversationId, updated);
+        return updated;
+      });
+    };
+
+    // Poll for completion
+    const pollInterval = setInterval(async () => {
+      try {
+        const statusResponse = await api.get(API_ENDPOINTS.task(taskId));
+        const status = statusResponse.data.status;
+
+        if (status === 'completed') {
+          clearInterval(pollInterval);
+          activePollsRef.current.delete(taskId);
+          
+          // Remove from localStorage
+          const storedTasks = localStorage.getItem(`pending_tasks_${conversationId}`);
+          if (storedTasks) {
+            const tasks = JSON.parse(storedTasks).filter((id: string) => id !== taskId);
+            if (tasks.length > 0) {
+              localStorage.setItem(`pending_tasks_${conversationId}`, JSON.stringify(tasks));
+            } else {
+              localStorage.removeItem(`pending_tasks_${conversationId}`);
+            }
+          }
+          
+          // Reload messages from backend to get the complete message
+          loadMessages(conversationId);
+          
+          // Refresh conversations to update title
+          loadConversations();
+        } else if (status === 'error') {
+          clearInterval(pollInterval);
+          activePollsRef.current.delete(taskId);
+          
+          // Remove from localStorage
+          const storedTasks = localStorage.getItem(`pending_tasks_${conversationId}`);
+          if (storedTasks) {
+            const tasks = JSON.parse(storedTasks).filter((id: string) => id !== taskId);
+            if (tasks.length > 0) {
+              localStorage.setItem(`pending_tasks_${conversationId}`, JSON.stringify(tasks));
+            } else {
+              localStorage.removeItem(`pending_tasks_${conversationId}`);
+            }
+          }
+          
+          // Show error message only if we have a loading message ID
+          if (loadingMessageId) {
+            updateMessages(prev => {
+              const filtered = prev.filter((m) => m.id !== loadingMessageId);
+              
+              const errorMessage: Message = {
+                id: 'error-' + Date.now(),
+                role: 'assistant',
+                content: `Error: ${statusResponse.data.error}`,
+                created_at: new Date().toISOString(),
+              };
+              
+              return [...filtered, errorMessage];
+            });
+          } else {
+            // Just reload to show any error state from backend
+            loadMessages(conversationId);
+          }
+        } else if (loadingMessageId) {
+          // Update loading message with status (only if we have loading message)
+          updateMessages(prev =>
+            prev.map(msg =>
+              msg.id === loadingMessageId
+                ? { ...msg, content: status === 'processing' ? 'Processing query...' : 'Thinking...' }
+                : msg
+            )
+          );
+        }
+      } catch (pollError) {
+        console.error('Polling error:', pollError);
+      }
+    }, 2000); // Poll every 2 seconds
+
+    // Store interval for cleanup
+    activePollsRef.current.set(taskId, pollInterval);
   };
 
   return (
@@ -204,7 +337,7 @@ const Chat: React.FC = () => {
         {/* Messages */}
         <div className="flex-1 overflow-y-auto px-4 py-6">
           <div className="max-w-4xl mx-auto space-y-6">
-            {messages.length === 0 && !loading && (
+            {messages.length === 0 && (
               <div className="text-center py-12">
                 <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
                   <svg className="w-8 h-8 text-black" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -225,7 +358,7 @@ const Chat: React.FC = () => {
         </div>
 
         {/* Input */}
-        <ChatInput onSend={sendMessage} disabled={loading} />
+        <ChatInput onSend={sendMessage} />
       </div>
     </div>
   );

@@ -12,6 +12,8 @@ export const API_ENDPOINTS = {
   conversations: `${API_BASE_URL}/api/conversations`,
   conversation: (id: string) => `${API_BASE_URL}/api/conversations/${id}`,
   query: (id: string) => `${API_BASE_URL}/api/conversations/${id}/query`,
+  task: (taskId: string) => `${API_BASE_URL}/api/tasks/${taskId}`,
+  streamQuery: (id: string) => `${API_BASE_URL}/api/conversations/${id}/stream`,
   
   // Health
   health: `${API_BASE_URL}/api/health`,

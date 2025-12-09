@@ -45,8 +45,29 @@ const ChatMessage: React.FC<ChatMessageProps> = ({ message }) => {
               <span>Researching medical literature...</span>
             </div>
           ) : (
-            <div className="prose prose-sm max-w-none">
-              <ReactMarkdown>{message.content}</ReactMarkdown>
+            <div className="prose prose-sm max-w-none prose-headings:font-bold prose-h1:text-2xl prose-h2:text-xl prose-h3:text-lg prose-p:my-2 prose-p:leading-7 prose-ul:my-2 prose-ol:my-2 prose-li:my-1 prose-strong:font-semibold prose-strong:text-black">
+              <ReactMarkdown
+                components={{
+                  p: ({node, ...props}) => <p className="mb-4 leading-relaxed text-gray-900" {...props} />,
+                  h1: ({node, ...props}) => <h1 className="text-2xl font-bold mb-3 mt-6 text-black" {...props} />,
+                  h2: ({node, ...props}) => <h2 className="text-xl font-bold mb-3 mt-5 text-black" {...props} />,
+                  h3: ({node, ...props}) => <h3 className="text-lg font-bold mb-2 mt-4 text-black" {...props} />,
+                  ul: ({node, ...props}) => <ul className="list-disc list-inside mb-4 space-y-2 text-gray-900" {...props} />,
+                  ol: ({node, ...props}) => <ol className="list-decimal list-inside mb-4 space-y-2 text-gray-900" {...props} />,
+                  li: ({node, ...props}) => <li className="leading-relaxed ml-4" {...props} />,
+                  strong: ({node, ...props}) => <strong className="font-semibold text-black" {...props} />,
+                  em: ({node, ...props}) => <em className="italic" {...props} />,
+                  blockquote: ({node, ...props}) => <blockquote className="border-l-4 border-gray-300 pl-4 py-2 my-4 italic text-gray-700" {...props} />,
+                  code: ({node, inline, ...props}: any) => 
+                    inline ? (
+                      <code className="bg-gray-100 px-1.5 py-0.5 rounded text-sm font-mono text-black" {...props} />
+                    ) : (
+                      <code className="block bg-gray-100 p-3 rounded-lg text-sm font-mono overflow-x-auto my-3" {...props} />
+                    ),
+                }}
+              >
+                {message.content}
+              </ReactMarkdown>
             </div>
           )}
 
