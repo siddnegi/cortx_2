@@ -447,6 +447,9 @@ async def fetch_single_metadata(identifier: str, session: httpx.AsyncClient, sem
             except Exception:
                 citations = 0
 
+            # Extract abstract
+            abstract = metadata.get("abstract", "")
+
             return {
                 "id": metadata.get("pmcid", identifier),
                 "doi": doi,
@@ -458,6 +461,7 @@ async def fetch_single_metadata(identifier: str, session: httpx.AsyncClient, sem
                 "authors": authors_str,
                 "date_of_publishing": date,
                 "citations": citations,
+                "abstract": abstract,
             }
 
         # ==============================
@@ -514,6 +518,18 @@ async def fetch_single_metadata(identifier: str, session: httpx.AsyncClient, sem
             if doi and not doi.startswith("http"):
                 doi = "https://doi.org/" + doi
 
+            # Extract abstract
+            abstract_parts = []
+            for abstract_elem in art.findall(".//Abstract/AbstractText"):
+                # Handle both plain text and structured abstracts (with labels)
+                label = abstract_elem.get("Label", "")
+                text = abstract_elem.text or ""
+                if label:
+                    abstract_parts.append(f"{label}: {text}")
+                else:
+                    abstract_parts.append(text)
+            abstract = " ".join(abstract_parts).strip()
+
             # metrics
             try:
                 print(f"[DEBUG PMID] Getting metrics for journal: '{journal}'")
@@ -553,6 +569,7 @@ async def fetch_single_metadata(identifier: str, session: httpx.AsyncClient, sem
                 "authors": "; ".join(authors),
                 "date_of_publishing": date,
                 "citations": citations,
+                "abstract": abstract,
             }
 
     except Exception as e:
@@ -828,12 +845,11 @@ async def main_chat_loop():
             full_prompt = (
                 f"CONTEXT FROM PREVIOUS TURN:{dialogue_summary}\n\n"
                 f"Question: {user_input}\n\n"
-                f"IMPORTANT: Use ONLY PubMed and PubMed Central sources for grounding."
+               
             )
         else:
             full_prompt = (
-                f"Question: {user_input}\n\n"
-                f"IMPORTANT: Use ONLY PubMed and PubMed Central sources for grounding."
+                f"{user_input}\n\n"            
             )
 
         print(" -> Searching with Gemini...")
