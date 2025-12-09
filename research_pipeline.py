@@ -756,8 +756,9 @@ async def extract_links_from_response(response):
 
 
 def sanitize_response(text: str) -> str:
-    """Removes meta or self-referential language from model output."""
+    """Removes meta language, citation markers, and links from model output."""
     patterns = [
+        # Meta language removal
         r"(?i)\b(based on your (previous|prior) (question|query|instruction))\b.*?:",
         r"(?i)\b(as per your instruction)\b.*?:",
         r"(?i)\b(note[: ]|instruction[: ])\b.*",
@@ -767,10 +768,29 @@ def sanitize_response(text: str) -> str:
         r"(?i)\busing PubMed sources only\b.*",
         r"(?i)\baccording to your directions\b.*",
         r"(?i)\bas an AI language model\b.*",
+        r"(?i)\bI'm (a|an) (AI|artificial intelligence|language model)\b.*?",
+        r"(?i)\bI cannot\b.*?\.",
+        r"(?i)\bI don't have\b.*?\.",
+        
+        # Citation markers removal (inline numbered citations) - expanded patterns
+        r"\[\d+(?:\s*,\s*\d+)*\]",  # [1], [1, 2], [1, 2, 3], etc.
+        r"\[\d+\s*-\s*\d+\]",  # [1-3], [4-6], etc.
+        r"\(\d+(?:\s*,\s*\d+)*\)",  # (1), (1, 2), (1, 2, 3), etc.
+        r"\(\d+\s*-\s*\d+\)",  # (1-3), (4-6), etc.
+        
+        # URL removal (http/https links)
+        r"https?://[^\s]+",
+        r"www\.[^\s]+",
     ]
+    
     for p in patterns:
         text = re.sub(p, "", text)
+    
+    # Clean up extra whitespace and punctuation artifacts
     text = re.sub(r"\s{2,}", " ", text).strip()
+    text = re.sub(r"\s+([.,;:!?])", r"\1", text)  # Fix spacing before punctuation
+    text = re.sub(r"([.,;:!?])([.,;:!?])+", r"\1", text)  # Remove duplicate punctuation
+    
     return text
 
 """## DeepSeek Summarization"""
@@ -832,7 +852,30 @@ async def main_chat_loop():
     turn_counter = 0
 
     grounding_tool = types.Tool(google_search=types.GoogleSearch())
-    config = types.GenerateContentConfig(tools=[grounding_tool])
+    
+    # System instruction with guardrails for biomedical research
+    system_instruction = """You are a specialized medical research assistant designed exclusively for healthcare professionals.
+
+STRICT GUARDRAILS:
+1. SCOPE RESTRICTION: Only answer questions related to biomedical research, clinical medicine, healthcare, and topics relevant to medical professionals. If asked about non-medical topics (e.g., general knowledge, entertainment, politics, technology unrelated to medicine), politely decline and state: "I can only assist with biomedical and clinical research questions. Please ask a question related to medicine or healthcare."
+
+2. CITATION FORMAT: Never include inline citation markers such as [1], [2], (1), (2), or numbered references in your answer. Never include URLs or links in your text. The grounding system will handle citations separately.
+
+3. CLINICAL DEPTH: Provide detailed, evidence-based answers suitable for medical professionals making clinical decisions. Include:
+   - Relevant clinical context and mechanisms
+   - Key findings from research with appropriate nuance
+   - Clinical implications and considerations
+   - Limitations or caveats when applicable
+   - Sufficient detail for informed decision-making
+
+4. TONE: Professional, precise, and confident. Avoid phrases like "As an AI" or "I'm a language model". Present information directly as a knowledgeable medical reference.
+
+Always prioritize PubMed and PubMed Central sources when grounding is available."""
+    
+    config = types.GenerateContentConfig(
+        tools=[grounding_tool],
+        system_instruction=system_instruction
+    )
 
     while True:
         user_input = input("\nUser Query: ").strip()

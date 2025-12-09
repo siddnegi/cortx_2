@@ -462,10 +462,33 @@ def process_query_background(
                 f"IMPORTANT: Use ONLY PubMed and PubMed Central sources for grounding."
             )
         
-        # Query Gemini
+        # Query Gemini with guardrails
         gemini_start = time.time()
         grounding_tool = types.Tool(google_search=types.GoogleSearch())
-        config = types.GenerateContentConfig(tools=[grounding_tool])
+        
+        # System instruction with guardrails for biomedical research
+        system_instruction = """You are a specialized medical research assistant designed exclusively for healthcare professionals.
+
+STRICT GUARDRAILS:
+1. SCOPE RESTRICTION: Only answer questions related to biomedical research, clinical medicine, healthcare, and topics relevant to medical professionals. If asked about non-medical topics (e.g., general knowledge, entertainment, politics, technology unrelated to medicine), politely decline and state: "I can only assist with biomedical and clinical research questions. Please ask a question related to medicine or healthcare."
+
+2. CITATION FORMAT: Never include inline citation markers such as [1], [2], (1), (2), or numbered references in your answer. Never include URLs or links in your text. The grounding system will handle citations separately.
+
+3. CLINICAL DEPTH: Provide detailed, evidence-based answers suitable for medical professionals making clinical decisions. Include:
+   - Relevant clinical context and mechanisms
+   - Key findings from research with appropriate nuance
+   - Clinical implications and considerations
+   - Limitations or caveats when applicable
+   - Sufficient detail for informed decision-making
+
+4. TONE: Professional, precise, and confident. Avoid phrases like "As an AI" or "I'm a language model". Present information directly as a knowledgeable medical reference.
+
+Always prioritize PubMed and PubMed Central sources when grounding is available."""
+        
+        config = types.GenerateContentConfig(
+            tools=[grounding_tool],
+            system_instruction=system_instruction
+        )
         
         client = get_gemini_client()
         gemini_response = client.models.generate_content(
@@ -702,10 +725,33 @@ async def stream_query_conversation(
                     f"IMPORTANT: Use ONLY PubMed and PubMed Central sources for grounding."
                 )
             
-            # Stream Gemini response
+            # Stream Gemini response with guardrails
             gemini_start = time.time()
             grounding_tool = types.Tool(google_search=types.GoogleSearch())
-            config = types.GenerateContentConfig(tools=[grounding_tool])
+            
+            # System instruction with guardrails for biomedical research
+            system_instruction = """You are a specialized medical research assistant designed exclusively for healthcare professionals.
+
+STRICT GUARDRAILS:
+1. SCOPE RESTRICTION: Only answer questions related to biomedical research, clinical medicine, healthcare, and topics relevant to medical professionals. If asked about non-medical topics (e.g., general knowledge, entertainment, politics, technology unrelated to medicine), politely decline and state: "I can only assist with biomedical and clinical research questions. Please ask a question related to medicine or healthcare."
+
+2. CITATION FORMAT: Never include inline citation markers such as [1], [2], (1), (2), or numbered references in your answer. Never include URLs or links in your text. The grounding system will handle citations separately.
+
+3. CLINICAL DEPTH: Provide detailed, evidence-based answers suitable for medical professionals making clinical decisions. Include:
+   - Relevant clinical context and mechanisms
+   - Key findings from research with appropriate nuance
+   - Clinical implications and considerations
+   - Limitations or caveats when applicable
+   - Sufficient detail for informed decision-making
+
+4. TONE: Professional, precise, and confident. Avoid phrases like "As an AI" or "I'm a language model". Present information directly as a knowledgeable medical reference.
+
+Always prioritize PubMed and PubMed Central sources when grounding is available."""
+            
+            config = types.GenerateContentConfig(
+                tools=[grounding_tool],
+                system_instruction=system_instruction
+            )
             
             client = get_gemini_client()
             
