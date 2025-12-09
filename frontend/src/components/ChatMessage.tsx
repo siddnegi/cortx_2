@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import type { Message } from '../types/index';
 import ReactMarkdown from 'react-markdown';
 
@@ -9,6 +9,36 @@ interface ChatMessageProps {
 const ChatMessage: React.FC<ChatMessageProps> = ({ message }) => {
   const isUser = message.role === 'user';
   const isLoading = message.content === '...';
+  const [showAllReferences, setShowAllReferences] = useState(false);
+  const [loadingMoreReferences, setLoadingMoreReferences] = useState(false);
+  const [initialReferenceCount] = useState(message.references?.length || 0);
+
+  const displayedReferences = showAllReferences 
+    ? message.references 
+    : message.references?.slice(0, 3);
+  
+  // Show "Show More" button if:
+  // 1. Currently have more than 3 references, OR
+  // 2. Have exactly 3 references (might be loading more)
+  const potentiallyHasMore = message.references && message.references.length >= 3;
+  const hasMoreReferences = message.references && message.references.length > 3;
+
+  // Check if new references were added
+  React.useEffect(() => {
+    if (message.references && message.references.length > initialReferenceCount) {
+      setLoadingMoreReferences(false);
+    }
+  }, [message.references, initialReferenceCount]);
+
+  const handleShowMore = () => {
+    if (hasMoreReferences) {
+      setShowAllReferences(!showAllReferences);
+    } else {
+      // Only 3 references currently, they might be loading
+      setLoadingMoreReferences(true);
+      setShowAllReferences(true);
+    }
+  };
 
   return (
     <div className={`flex ${isUser ? 'justify-end' : 'justify-start'}`}>
@@ -37,12 +67,13 @@ const ChatMessage: React.FC<ChatMessageProps> = ({ message }) => {
 
           {/* Content */}
           {isLoading ? (
-            <div className="flex items-center gap-2 text-gray-600">
-              <svg className="animate-spin h-5 w-5" fill="none" viewBox="0 0 24 24">
-                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
-              </svg>
-              <span>Researching medical literature...</span>
+            <div className="flex items-center gap-3">
+              <div className="flex gap-1">
+                <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }}></div>
+                <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '150ms' }}></div>
+                <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '300ms' }}></div>
+              </div>
+              <span className="text-gray-600 text-sm">{message.content}</span>
             </div>
           ) : (
             <div className="prose prose-sm max-w-none prose-headings:font-bold prose-h1:text-2xl prose-h2:text-xl prose-h3:text-lg prose-p:my-2 prose-p:leading-7 prose-ul:my-2 prose-ol:my-2 prose-li:my-1 prose-strong:font-semibold prose-strong:text-black">
@@ -74,44 +105,91 @@ const ChatMessage: React.FC<ChatMessageProps> = ({ message }) => {
           {/* References */}
           {!isUser && message.references && message.references.length > 0 && (
             <div className="mt-4 pt-4 border-t border-gray-200">
-              <h4 className="text-sm font-semibold text-gray-900 mb-3">
-                📚 References ({message.references.length})
+              <h4 className="text-sm font-semibold text-gray-900 mb-3 flex items-center gap-2">
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+                </svg>
+                References ({message.references.length})
               </h4>
               <div className="space-y-3">
-                {message.references.slice(0, 3).map((ref, index) => (
-                  <div key={ref.id} className="text-sm bg-white p-3 rounded-lg border border-gray-200">
+                {displayedReferences?.map((ref, index) => (
+                  <div key={ref.id} className="text-sm bg-white p-3 rounded-lg border border-gray-200 hover:border-gray-300 transition-colors">
                     <div className="flex items-start gap-2">
-                      <span className="text-black font-semibold">[{index + 1}]</span>
+                      <span className="text-gray-400 font-medium text-xs mt-0.5">[{index + 1}]</span>
                       <div className="flex-1">
-                        <p className="font-medium text-gray-900 mb-1">{ref.title}</p>
-                        <p className="text-gray-600 text-xs mb-1">{ref.authors}</p>
-                        <div className="flex items-center gap-2 text-xs text-gray-500">
+                        {ref.doi ? (
+                          <a
+                            href={ref.doi}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="font-medium text-gray-900 hover:text-blue-600 hover:underline mb-1 block transition-colors"
+                          >
+                            {ref.title}
+                          </a>
+                        ) : (
+                          <p className="font-medium text-gray-900 mb-1">{ref.title}</p>
+                        )}
+                        <p className="text-gray-600 text-xs mb-1.5">{ref.authors}</p>
+                        <div className="flex items-center flex-wrap gap-2 text-xs text-gray-500">
                           <span className="font-medium">{ref.journal}</span>
                           {ref.quartile && (
-                            <span className="px-2 py-0.5 bg-gray-100 text-black rounded">
+                            <span className="px-2 py-0.5 bg-blue-50 text-blue-700 rounded font-medium">
                               {ref.quartile}
                             </span>
                           )}
-                          <span>• {ref.citations} citations</span>
-                          {ref.doi && (
-                            <a
-                              href={ref.doi}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="text-black hover:underline"
-                            >
-                              DOI
-                            </a>
+                          {ref.h_index && (
+                            <span className="px-2 py-0.5 bg-green-50 text-green-700 rounded font-medium">
+                              H-index: {ref.h_index}
+                            </span>
+                          )}
+                          {ref.citations > 0 && (
+                            <span className="text-gray-500">{ref.citations} citations</span>
                           )}
                         </div>
                       </div>
                     </div>
                   </div>
                 ))}
-                {message.references.length > 3 && (
-                  <p className="text-sm text-gray-600 italic">
-                    +{message.references.length - 3} more references
-                  </p>
+                
+                {/* Show more/less button */}
+                {potentiallyHasMore && (
+                  <button
+                    onClick={handleShowMore}
+                    className="w-full py-2.5 px-4 text-sm font-medium text-gray-700 bg-gray-50 hover:bg-gray-100 rounded-lg border border-gray-200 transition-colors flex items-center justify-center gap-2"
+                    disabled={loadingMoreReferences && !hasMoreReferences}
+                  >
+                    {showAllReferences && hasMoreReferences ? (
+                      <>
+                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 15l7-7 7 7" />
+                        </svg>
+                        Show less
+                      </>
+                    ) : hasMoreReferences ? (
+                      <>
+                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                        </svg>
+                        Show {message.references!.length - 3} more references
+                      </>
+                    ) : loadingMoreReferences ? (
+                      <>
+                        <div className="flex gap-1">
+                          <div className="w-1.5 h-1.5 bg-gray-500 rounded-full animate-bounce" style={{ animationDelay: '0ms' }}></div>
+                          <div className="w-1.5 h-1.5 bg-gray-500 rounded-full animate-bounce" style={{ animationDelay: '150ms' }}></div>
+                          <div className="w-1.5 h-1.5 bg-gray-500 rounded-full animate-bounce" style={{ animationDelay: '300ms' }}></div>
+                        </div>
+                        Loading more references...
+                      </>
+                    ) : (
+                      <>
+                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                        </svg>
+                        Show more references
+                      </>
+                    )}
+                  </button>
                 )}
               </div>
             </div>
@@ -121,8 +199,11 @@ const ChatMessage: React.FC<ChatMessageProps> = ({ message }) => {
           {!isUser && message.timing && (
             <div className="mt-3 pt-3 border-t border-gray-200">
               <details className="text-xs text-gray-500">
-                <summary className="cursor-pointer hover:text-gray-700">
-                  ⏱️ Performance: {message.timing.total.toFixed(1)}s total
+                <summary className="cursor-pointer hover:text-gray-700 flex items-center gap-1">
+                  <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                  </svg>
+                  Performance: {message.timing.total.toFixed(1)}s total
                 </summary>
                 <div className="mt-2 space-y-1 pl-4">
                   <div>Gemini Query: {message.timing.gemini_query.toFixed(2)}s</div>

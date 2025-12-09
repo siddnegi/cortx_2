@@ -495,7 +495,7 @@ def process_query_background(
             if pub_id:
                 pmid_list.append(pub_id)
         
-        # Fetch metadata
+        # Fetch metadata - FIRST 3 references only
         metadata_start = time.time()
         pmid_only = [pid for pid in pmid_list if pid.startswith("PMID:")]
         pmc_only = [pid for pid in pmid_list if pid.startswith("PMC")]
@@ -509,23 +509,14 @@ def process_query_background(
                 fetch_metadata([pid.replace("PMID:", "") for pid in initial_batch])
             )
         
-        remaining_metadata = []
-        if remaining_batch:
-            remaining_metadata = loop.run_until_complete(
-                fetch_metadata([pid.replace("PMID:", "") for pid in remaining_batch])
-            )
+        initial_metadata_time = time.time() - metadata_start
         
-        loop.close()
-        
-        metadata_records = initial_metadata + remaining_metadata
-        metadata_time = time.time() - metadata_start
-        
-        # Generate context
+        # Generate context with initial references
         deepseek_start = time.time()
         context_summary = get_deepseek_summary(query, raw_response_text, context or "")
         deepseek_time = time.time() - deepseek_start
         
-        # Save assistant message
+        # Save assistant message with INITIAL references only
         assistant_message = crud.create_message(
             db_session,
             conversation_id,
@@ -533,29 +524,47 @@ def process_query_background(
             raw_response_text,
             context_summary=context_summary,
             pmid_list=pmid_list,
-            references=metadata_records,
+            references=initial_metadata,
             timing={
                 "gemini_query": round(gemini_time, 2),
                 "link_extraction": round(link_extract_time, 4),
-                "metadata_fetch": round(metadata_time, 2),
+                "metadata_fetch": round(initial_metadata_time, 2),
                 "deepseek_summary": round(deepseek_time, 2),
-                "total": round(gemini_time + link_extract_time + metadata_time + deepseek_time, 2)
+                "total": round(gemini_time + link_extract_time + initial_metadata_time + deepseek_time, 2)
             }
         )
         
-        # Update task storage
+        # Update task storage with initial results
         task_storage[task_id].update({
             "status": "completed",
             "result": {
                 "user_message_id": user_message_id,
                 "assistant_message_id": assistant_message.id,
                 "answer": raw_response_text,
-                "references": metadata_records,
+                "references": initial_metadata,
                 "pmid_list": pmid_list,
                 "context_summary": context_summary,
                 "timing": assistant_message.timing
             }
         })
+        
+        # Fetch remaining references in background and update message
+        if remaining_batch:
+            print(f"[INFO] Fetching {len(remaining_batch)} remaining references in background...")
+            remaining_metadata = loop.run_until_complete(
+                fetch_metadata([pid.replace("PMID:", "") for pid in remaining_batch])
+            )
+            
+            # Update message with all references
+            all_metadata = initial_metadata + remaining_metadata
+            assistant_message.references = all_metadata
+            db_session.commit()
+            
+            # Update task storage with complete references
+            task_storage[task_id]["result"]["references"] = all_metadata
+            print(f"[INFO] Updated message with {len(all_metadata)} total references")
+        
+        loop.close()
         
     except Exception as e:
         task_storage[task_id].update({

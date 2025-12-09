@@ -18,6 +18,7 @@ const Chat: React.FC = () => {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const activeRequestsRef = useRef<Map<string, AbortController>>(new Map());
   const activePollsRef = useRef<Map<string, ReturnType<typeof setInterval>>>(new Map()); // Track active polling intervals
+  const [activeConversations, setActiveConversations] = useState<Set<string>>(new Set()); // Track conversations with pending tasks
 
   // Load conversations on mount
   useEffect(() => {
@@ -34,15 +35,40 @@ const Chat: React.FC = () => {
       const storedTasks = localStorage.getItem(`pending_tasks_${currentConversation}`);
       if (storedTasks) {
         const tasks = JSON.parse(storedTasks);
-        tasks.forEach((taskId: string) => {
-          // Resume polling for this task
-          startPolling(taskId, currentConversation);
-        });
+        if (tasks.length > 0) {
+          // Mark conversation as active
+          setActiveConversations(prev => new Set(prev).add(currentConversation));
+          
+          tasks.forEach((taskId: string) => {
+            // Resume polling for this task
+            startPolling(taskId, currentConversation);
+          });
+        }
       }
     } else {
       setMessages([]);
     }
   }, [currentConversation]);
+
+  // Restore active conversations from localStorage on mount
+  useEffect(() => {
+    const activeConvIds = new Set<string>();
+    
+    // Check all conversations for pending tasks
+    conversations.forEach(conv => {
+      const storedTasks = localStorage.getItem(`pending_tasks_${conv.id}`);
+      if (storedTasks) {
+        const tasks = JSON.parse(storedTasks);
+        if (tasks.length > 0) {
+          activeConvIds.add(conv.id);
+        }
+      }
+    });
+    
+    if (activeConvIds.size > 0) {
+      setActiveConversations(activeConvIds);
+    }
+  }, [conversations]);
 
   // Auto-scroll to bottom when messages change
   useEffect(() => {
@@ -177,6 +203,9 @@ const Chat: React.FC = () => {
       const tasks = storedTasks ? JSON.parse(storedTasks) : [];
       tasks.push(taskId);
       localStorage.setItem(`pending_tasks_${conversationId}`, JSON.stringify(tasks));
+      
+      // Mark conversation as active
+      setActiveConversations(prev => new Set(prev).add(conversationId));
 
       // Start polling
       startPolling(taskId, conversationId, loadingMessageId);
@@ -240,11 +269,60 @@ const Chat: React.FC = () => {
               localStorage.setItem(`pending_tasks_${conversationId}`, JSON.stringify(tasks));
             } else {
               localStorage.removeItem(`pending_tasks_${conversationId}`);
+              // Remove conversation from active set when all tasks complete
+              setActiveConversations(prev => {
+                const newSet = new Set(prev);
+                newSet.delete(conversationId);
+                return newSet;
+              });
             }
           }
           
           // Reload messages from backend to get the complete message
-          loadMessages(conversationId);
+          await loadMessages(conversationId);
+          
+          // Continue polling for reference updates (background metadata fetching)
+          let referenceCheckCount = 0;
+          const maxReferenceChecks = 15; // Check for 15 more seconds
+          
+          // Get initial reference count from the loaded messages
+          const getLatestReferenceCount = async () => {
+            try {
+              const messagesResponse = await api.get(API_ENDPOINTS.conversation(conversationId));
+              const updatedMessages = messagesResponse.data.messages;
+              const lastMessage = updatedMessages[updatedMessages.length - 1];
+              return lastMessage.references?.length || 0;
+            } catch {
+              return 0;
+            }
+          };
+          
+          let previousReferenceCount = await getLatestReferenceCount();
+          
+          const referenceInterval = setInterval(async () => {
+            referenceCheckCount++;
+            if (referenceCheckCount >= maxReferenceChecks) {
+              clearInterval(referenceInterval);
+              return;
+            }
+            
+            try {
+              const currentReferenceCount = await getLatestReferenceCount();
+              
+              if (currentReferenceCount > previousReferenceCount) {
+                console.log(`References updated: ${previousReferenceCount} -> ${currentReferenceCount}`);
+                previousReferenceCount = currentReferenceCount;
+                await loadMessages(conversationId);
+                
+                // If we've reached a stable state (no more updates for 2 checks), stop polling
+                if (referenceCheckCount > 2 && currentReferenceCount > 3) {
+                  clearInterval(referenceInterval);
+                }
+              }
+            } catch (error) {
+              console.error('Error checking for reference updates:', error);
+            }
+          }, 1000);
           
           // Refresh conversations to update title
           loadConversations();
@@ -260,6 +338,12 @@ const Chat: React.FC = () => {
               localStorage.setItem(`pending_tasks_${conversationId}`, JSON.stringify(tasks));
             } else {
               localStorage.removeItem(`pending_tasks_${conversationId}`);
+              // Remove conversation from active set
+              setActiveConversations(prev => {
+                const newSet = new Set(prev);
+                newSet.delete(conversationId);
+                return newSet;
+              });
             }
           }
           
@@ -313,6 +397,7 @@ const Chat: React.FC = () => {
         onLogout={logout}
         isOpen={sidebarOpen}
         onToggle={() => setSidebarOpen(!sidebarOpen)}
+        activeConversations={activeConversations}
       />
 
       {/* Main Chat Area */}

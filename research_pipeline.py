@@ -298,15 +298,18 @@ def get_journal_metrics(journal_name: str):
         query, 
         df["__norm_title_match"].tolist(),
         scorer=fuzz.token_set_ratio,
-        score_cutoff=85  # Only return if score >= 85
+        score_cutoff=70  # Lowered from 85 to match more journals
     )
 
     if result is None:
+        print(f"[WARNING] No match found for journal: {journal_name}")
         get_journal_metrics.cache[journal_name] = (None, None, None)
         return None, None, None
 
     best_match_text, best_score, best_idx = result
     best_row = df.iloc[best_idx]
+    
+    print(f"[INFO] Matched '{journal_name}' to '{best_row['Title']}' (score: {best_score})")
 
     # extract metrics
     try:
@@ -415,8 +418,13 @@ async def fetch_single_metadata(identifier: str, session: httpx.AsyncClient, sem
 
             # metrics
             try:
+                print(f"[DEBUG PMC] Getting metrics for journal: '{journal}'")
                 h_index, quartile, journal_type = get_journal_metrics(journal)
-            except Exception:
+                print(f"[DEBUG PMC] Got h_index={h_index}, quartile={quartile}, type={journal_type}")
+            except Exception as e:
+                print(f"[ERROR PMC] Failed to get journal metrics: {e}")
+                import traceback
+                traceback.print_exc()
                 h_index, quartile, journal_type = None, None, None
 
             # citations
@@ -508,8 +516,13 @@ async def fetch_single_metadata(identifier: str, session: httpx.AsyncClient, sem
 
             # metrics
             try:
+                print(f"[DEBUG PMID] Getting metrics for journal: '{journal}'")
                 h_index, quartile, journal_type = get_journal_metrics(journal)
-            except Exception:
+                print(f"[DEBUG PMID] Got h_index={h_index}, quartile={quartile}, type={journal_type}")
+            except Exception as e:
+                print(f"[ERROR PMID] Failed to get journal metrics: {e}")
+                import traceback
+                traceback.print_exc()
                 h_index, quartile, journal_type = None, None, None
 
             # authors

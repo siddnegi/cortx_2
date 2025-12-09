@@ -12,6 +12,7 @@ interface SidebarProps {
   onLogout: () => void;
   isOpen: boolean;
   onToggle: () => void;
+  activeConversations?: Set<string>; // Conversations with pending tasks
 }
 
 const Sidebar: React.FC<SidebarProps> = ({
@@ -24,6 +25,7 @@ const Sidebar: React.FC<SidebarProps> = ({
   onLogout,
   isOpen,
   onToggle,
+  activeConversations = new Set(),
 }) => {
   const navigate = useNavigate();
   const [showLogoutConfirm, setShowLogoutConfirm] = React.useState(false);
@@ -87,7 +89,9 @@ const Sidebar: React.FC<SidebarProps> = ({
             </div>
           ) : (
             <div className="space-y-1">
-              {conversations.map((conv) => (
+              {conversations.map((conv) => {
+                const isActive = activeConversations.has(conv.id);
+                return (
                 <div
                   key={conv.id}
                   className={`
@@ -99,7 +103,11 @@ const Sidebar: React.FC<SidebarProps> = ({
                   `}
                   onClick={() => onSelectConversation(conv.id)}
                 >
-                  <div className="flex-1 min-w-0">
+                  {/* Blue dot indicator for active conversations */}
+                  {isActive && (
+                    <div className="absolute left-1 top-1/2 -translate-y-1/2 w-2 h-2 bg-blue-500 rounded-full animate-pulse"></div>
+                  )}
+                  <div className="flex-1 min-w-0" style={{ marginLeft: isActive ? '8px' : '0' }}>
                     <p className={`
                       text-sm font-medium truncate
                       ${currentConversation === conv.id ? 'text-black' : 'text-gray-900'}
@@ -124,7 +132,8 @@ const Sidebar: React.FC<SidebarProps> = ({
                     </svg>
                   </button>
                 </div>
-              ))}
+              );
+            })}
             </div>
           )}
         </div>
