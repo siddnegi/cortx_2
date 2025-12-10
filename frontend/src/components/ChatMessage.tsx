@@ -83,9 +83,19 @@ const ChatMessage: React.FC<ChatMessageProps> = ({ message }) => {
                   h1: ({node, ...props}) => <h1 className="text-2xl font-bold mb-3 mt-6 text-black" {...props} />,
                   h2: ({node, ...props}) => <h2 className="text-xl font-bold mb-3 mt-5 text-black" {...props} />,
                   h3: ({node, ...props}) => <h3 className="text-lg font-bold mb-2 mt-4 text-black" {...props} />,
-                  ul: ({node, ...props}) => <ul className="list-disc list-inside mb-4 space-y-2 text-gray-900" {...props} />,
-                  ol: ({node, ...props}) => <ol className="list-decimal list-inside mb-4 space-y-2 text-gray-900" {...props} />,
-                  li: ({node, ...props}) => <li className="leading-relaxed ml-4" {...props} />,
+                  ul: ({node, ...props}) => <ul className="list-disc pl-6 mb-4 space-y-1.5 text-gray-900" {...props} />,
+                  ol: ({node, ...props}) => <ol className="list-decimal pl-6 mb-4 space-y-1.5 text-gray-900" {...props} />,
+                  li: ({node, children, ...props}) => {
+                    // Check if this list item contains nested lists
+                    const hasNestedList = React.Children.toArray(children).some(
+                      child => React.isValidElement(child) && (child.type === 'ul' || child.type === 'ol')
+                    );
+                    return (
+                      <li className={`leading-relaxed ${hasNestedList ? 'mb-2' : ''}`} {...props}>
+                        {children}
+                      </li>
+                    );
+                  },
                   strong: ({node, ...props}) => <strong className="font-semibold text-black" {...props} />,
                   em: ({node, ...props}) => <em className="italic" {...props} />,
                   blockquote: ({node, ...props}) => <blockquote className="border-l-4 border-gray-300 pl-4 py-2 my-4 italic text-gray-700" {...props} />,

@@ -756,9 +756,53 @@ async def extract_links_from_response(response):
 
 
 def sanitize_response(text: str) -> str:
-    """Removes meta language, citation markers, and links from model output."""
-    patterns = [
-        # Meta language removal
+    """
+    Clean and format Gemini response:
+    - Remove meta language and citation markers
+    - Fix UTF-8/encoding issues
+    - Normalize markdown formatting
+    - Preserve proper spacing and structure
+    """
+    import unicodedata
+    import html
+    
+    if not text:
+        return ""
+    
+    s = text
+    
+    # Convert literal "\n" into real newlines
+    if "\\n" in s:
+        try:
+            s = s.encode("utf-8").decode("unicode_escape")
+        except Exception:
+            s = s.replace("\\n", "\n")
+    
+    # Decode HTML entities
+    s = html.unescape(s)
+    
+    # Fix mojibake (UTF-8 encoding issues)
+    def looks_mojibake(text: str):
+        return any(x in text for x in ["Ã", "Â", "â", "â", "ð", "�"])
+    
+    for enc in ("latin-1", "cp1252"):
+        for _ in range(3):
+            if not looks_mojibake(s):
+                break
+            try:
+                candidate = s.encode(enc).decode("utf-8")
+                if not looks_mojibake(candidate):
+                    s = candidate
+                    break
+                s = candidate
+            except Exception:
+                break
+    
+    # Normalize Unicode
+    s = unicodedata.normalize("NFC", s)
+    
+    # Remove meta language patterns
+    meta_patterns = [
         r"(?i)\b(based on your (previous|prior) (question|query|instruction))\b.*?:",
         r"(?i)\b(as per your instruction)\b.*?:",
         r"(?i)\b(note[: ]|instruction[: ])\b.*",
@@ -771,27 +815,61 @@ def sanitize_response(text: str) -> str:
         r"(?i)\bI'm (a|an) (AI|artificial intelligence|language model)\b.*?",
         r"(?i)\bI cannot\b.*?\.",
         r"(?i)\bI don't have\b.*?\.",
-        
-        # Citation markers removal (inline numbered citations) - expanded patterns
-        r"\[\d+(?:\s*,\s*\d+)*\]",  # [1], [1, 2], [1, 2, 3], etc.
-        r"\[\d+\s*-\s*\d+\]",  # [1-3], [4-6], etc.
-        r"\(\d+(?:\s*,\s*\d+)*\)",  # (1), (1, 2), (1, 2, 3), etc.
-        r"\(\d+\s*-\s*\d+\)",  # (1-3), (4-6), etc.
-        
-        # URL removal (http/https links)
-        r"https?://[^\s]+",
-        r"www\.[^\s]+",
     ]
     
-    for p in patterns:
-        text = re.sub(p, "", text)
+    for pattern in meta_patterns:
+        s = re.sub(pattern, "", s)
     
-    # Clean up extra whitespace and punctuation artifacts
-    text = re.sub(r"\s{2,}", " ", text).strip()
-    text = re.sub(r"\s+([.,;:!?])", r"\1", text)  # Fix spacing before punctuation
-    text = re.sub(r"([.,;:!?])([.,;:!?])+", r"\1", text)  # Remove duplicate punctuation
+    # Remove citation markers (inline numbered citations)
+    s = re.sub(r"\[\d+(?:\s*,\s*\d+)*\]", "", s)  # [1], [1, 2], [1, 2, 3]
+    s = re.sub(r"\[\d+\s*-\s*\d+\]", "", s)  # [1-3], [4-6]
+    s = re.sub(r"\(\d+(?:\s*,\s*\d+)*\)", "", s)  # (1), (1, 2), (1, 2, 3)
+    s = re.sub(r"\(\d+\s*-\s*\d+\)", "", s)  # (1-3), (4-6)
     
-    return text
+    # Remove URLs
+    s = re.sub(r"https?://[^\s]+", "", s)
+    s = re.sub(r"www\.[^\s]+", "", s)
+    
+    # Clean up carriage returns
+    s = s.replace("\r", "")
+    
+    # Collapse excessive newlines (more than 2)
+    while "\n\n\n" in s:
+        s = s.replace("\n\n\n", "\n\n")
+    
+    # Process line by line for proper formatting
+    lines = []
+    for line in s.splitlines():
+        line = line.rstrip()  # Remove trailing spaces
+        
+        # Fix bullet points: * at line start with proper spacing
+        line = re.sub(r"^[\s]*\*\s{2,}", "* ", line)
+        
+        # Fix numbered lists: ensure single space after number
+        line = re.sub(r"^(\d+)\.\s{2,}", r"\1. ", line)
+        
+        # Fix headers: ensure single space after #
+        line = re.sub(r"^(#{1,6})\s{2,}", r"\1 ", line)
+        line = re.sub(r"^(#{1,6})([^\s#])", r"\1 \2", line)
+        
+        # Remove stray asterisks in middle of sentences (not part of markdown)
+        # Only remove if it's clearly not formatting: word * word
+        line = re.sub(r"(\w)\s+\*\s+(\w)", r"\1 \2", line)
+        
+        # Fix multiple spaces within line
+        line = re.sub(r"  +", " ", line)
+        
+        lines.append(line)
+    
+    s = "\n".join(lines)
+    
+    # Clean up spaces before punctuation
+    s = re.sub(r"\s+([.,;:!?])", r"\1", s)
+    
+    # Remove duplicate punctuation
+    s = re.sub(r"([.,;:!?])\1+", r"\1", s)
+    
+    return s.strip()
 
 """## DeepSeek Summarization"""
 
