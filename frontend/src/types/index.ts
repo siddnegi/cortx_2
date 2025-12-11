@@ -54,11 +54,11 @@ export interface Message {
   pmid_list?: string[];
   references?: Reference[];
   timing?: {
-    gemini_query: number;
-    link_extraction: number;
-    metadata_fetch: number;
-    deepseek_summary: number;
-    total: number;
+    gemini_query?: number;
+    link_extraction?: number;
+    metadata_fetch?: number;
+    deepseek_summary?: number;
+    total?: number;
   };
   created_at: string;
 }
@@ -71,10 +71,10 @@ export interface QueryResponse {
   pmid_list: string[];
   context_summary: string;
   timing: {
-    gemini_query: number;
-    link_extraction: number;
-    metadata_fetch: number;
-    deepseek_summary: number;
-    total: number;
+    gemini_query?: number;
+    link_extraction?: number;
+    metadata_fetch?: number;
+    deepseek_summary?: number;
+    total?: number;
   };
 }

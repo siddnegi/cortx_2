@@ -13,6 +13,8 @@ import json
 import uuid
 from datetime import datetime
 import os
+import threading
+import time
 from dotenv import load_dotenv
 
 # Import our modules
@@ -52,6 +54,113 @@ db.init_db()
 
 # Task storage for background processing
 task_storage: Dict[str, Dict[str, Any]] = {}
+
+# Research logs directory
+RESEARCH_LOGS_DIR = "research_logs"
+os.makedirs(RESEARCH_LOGS_DIR, exist_ok=True)
+
+def export_conversation_to_json(db_session: Session, conversation_id: str):
+    """Export conversation to JSON file matching original research_pipeline.py format"""
+    try:
+        # Get conversation with messages
+        conversation = db_session.query(db.Conversation).filter(
+            db.Conversation.id == conversation_id
+        ).first()
+        
+        if not conversation:
+            print(f"[WARNING] Conversation {conversation_id} not found for export")
+            return
+        
+        # Get all messages ordered by creation time
+        messages = db_session.query(db.Message).filter(
+            db.Message.conversation_id == conversation_id
+        ).order_by(db.Message.created_at).all()
+        
+        if not messages:
+            print(f"[WARNING] No messages found for conversation {conversation_id}")
+            return
+        
+        # Generate session_id from timestamp (matching old format)
+        first_msg_time = messages[0].created_at
+        session_id = f"research_log_{first_msg_time.strftime('%Y-%m-%d_%H-%M-%S')}"
+        
+        # Build metadata section
+        export_data = {
+            "metadata": {
+                "session_id": session_id,
+                "model_used": "gemini-2.0-flash-exp + deepseek/deepseek-r1-0528-qwen3-8b",
+                "created_at": first_msg_time.isoformat(),
+                "total_turns": len([m for m in messages if m.role == "user"])
+            },
+            "turns": []
+        }
+        
+        # Build turns array (only user+assistant pairs)
+        turn_id = 0
+        for i, msg in enumerate(messages):
+            if msg.role == "user":
+                turn_id += 1
+                turn_data = {
+                    "turn_id": turn_id,
+                    "timestamp": msg.created_at.isoformat(),
+                    "user_query": msg.content,
+                    "gemini_answer_raw": "",
+                    "pmid_list": msg.pmid_list if msg.pmid_list else [],
+                    "resolved_links": [],
+                    "ignored_links": [],
+                    "pubmed_metadata": [],
+                    "dialogue_summary": msg.context_summary or "",
+                    "text_with_citations": "",
+                    "timing": msg.timing if msg.timing else {}
+                }
+                
+                # Find corresponding assistant response
+                if i + 1 < len(messages) and messages[i + 1].role == "assistant":
+                    assistant_msg = messages[i + 1]
+                    turn_data["gemini_answer_raw"] = assistant_msg.content
+                    turn_data["text_with_citations"] = assistant_msg.content
+                    turn_data["dialogue_summary"] = assistant_msg.context_summary or turn_data["dialogue_summary"]
+                    
+                    # Get timing from assistant message (it has the complete timing)
+                    if assistant_msg.timing:
+                        turn_data["timing"] = assistant_msg.timing
+                    
+                    # Get pmid_list from assistant message if available
+                    if assistant_msg.pmid_list:
+                        turn_data["pmid_list"] = assistant_msg.pmid_list
+                    
+                    # Extract pubmed_metadata and generate resolved links from references
+                    if assistant_msg.references:
+                        turn_data["pubmed_metadata"] = assistant_msg.references
+                        for ref in assistant_msg.references:
+                            if isinstance(ref, dict) and "id" in ref:
+                                ref_id = ref["id"]
+                                # Generate URL based on ID type
+                                if ref_id.startswith("PMC"):
+                                    url = f"https://pmc.ncbi.nlm.nih.gov/articles/{ref_id}/"
+                                else:
+                                    # Remove PMID: prefix if present
+                                    pmid = ref_id.replace("PMID:", "").replace("PMID ", "")
+                                    url = f"https://pubmed.ncbi.nlm.nih.gov/{pmid}/"
+                                turn_data["resolved_links"].append(url)
+                
+                export_data["turns"].append(turn_data)
+        
+        # Generate filename matching old format
+        filename = f"{RESEARCH_LOGS_DIR}/{session_id}.json"
+        
+        # Save to file
+        with open(filename, 'w', encoding='utf-8') as f:
+            json.dump(export_data, f, indent=4, ensure_ascii=False)
+        
+        print(f"[INFO] ✅ Exported conversation to: {filename}")
+        return filename
+        
+    except Exception as e:
+        print(f"[ERROR] Failed to export conversation: {e}")
+        import traceback
+        traceback.print_exc()
+        return None
 
 app = FastAPI(
     title="Cortx AI API",
@@ -419,6 +528,77 @@ async def delete_conversation(
 # QUERY ENDPOINT (Non-streaming for now)
 # =============================
 
+def update_context_summary_background(
+    message_id: str,
+    conversation_id: str,
+    query: str,
+    response: str,
+    previous_context: str
+):
+    """Run DeepSeek summarization in background and update message"""
+    from research_pipeline import get_deepseek_summary
+    
+    db_session = db.SessionLocal()
+    try:
+        print(f"[BACKGROUND] Starting DeepSeek summary for message {message_id[:8]}...")
+        deepseek_start = time.time()
+        
+        context_summary = get_deepseek_summary(query, response, previous_context)
+        deepseek_time = time.time() - deepseek_start
+        
+        # Update the message with context summary
+        message = db_session.query(db.Message).filter(db.Message.id == message_id).first()
+        if message:
+            message.context_summary = context_summary
+            
+            # Update timing to include deepseek time
+            if message.timing:
+                message.timing["deepseek_summary"] = round(deepseek_time, 2)
+                message.timing["total_with_deepseek"] = round(
+                    message.timing.get("total", 0) + deepseek_time, 2
+                )
+            
+            db_session.commit()
+            print(f"[BACKGROUND] ✅ Context summary saved for {message_id[:8]} ({deepseek_time:.2f}s)")
+        else:
+            print(f"[BACKGROUND] ⚠️ Message {message_id[:8]} not found for context update")
+            
+    except Exception as e:
+        print(f"[BACKGROUND] ❌ DeepSeek failed for {message_id[:8]}: {e}")
+        # Save empty context so next query doesn't wait forever
+        try:
+            message = db_session.query(db.Message).filter(db.Message.id == message_id).first()
+            if message:
+                message.context_summary = ""  # Empty context is better than blocking
+                db_session.commit()
+        except:
+            pass
+        db_session.rollback()
+    finally:
+        db_session.close()
+
+
+def wait_for_context_summary(db_session: Session, conversation_id: str, timeout: int = 30) -> Optional[str]:
+    """Wait for the last message's context_summary to be available"""
+    start_time = time.time()
+    
+    while time.time() - start_time < timeout:
+        last_msg = crud.get_last_assistant_message(db_session, conversation_id)
+        
+        if not last_msg:
+            return None
+        
+        # Check if context_summary exists (even if empty string)
+        if last_msg.context_summary is not None:
+            return last_msg.context_summary
+        
+        # Wait a bit before checking again
+        time.sleep(0.5)
+    
+    print(f"[WARNING] Timeout waiting for context_summary in conversation {conversation_id[:8]}")
+    return ""  # Return empty context rather than blocking forever
+
+
 def process_query_background(
     task_id: str,
     conversation_id: str,
@@ -446,8 +626,13 @@ def process_query_background(
         task_storage[task_id]["status"] = "processing"
         
         # Get context from last assistant message
+        # If context_summary is None, wait for it (previous query's DeepSeek might still be running)
         last_msg = crud.get_last_assistant_message(db_session, conversation_id)
-        context = last_msg.context_summary if last_msg else None
+        if last_msg and last_msg.context_summary is None:
+            print(f"[INFO] Waiting for previous query's context summary...")
+            context = wait_for_context_summary(db_session, conversation_id)
+        else:
+            context = last_msg.context_summary if last_msg else None
         
         # Construct prompt
         if context:
@@ -534,30 +719,26 @@ Always prioritize PubMed and PubMed Central sources when grounding is available.
         
         initial_metadata_time = time.time() - metadata_start
         
-        # Generate context with initial references
-        deepseek_start = time.time()
-        context_summary = get_deepseek_summary(query, raw_response_text, context or "")
-        deepseek_time = time.time() - deepseek_start
-        
-        # Save assistant message with INITIAL references only
+        # Save assistant message WITHOUT context_summary (will be updated in background)
+        # This allows us to return result to user faster
         assistant_message = crud.create_message(
             db_session,
             conversation_id,
             "assistant",
             raw_response_text,
-            context_summary=context_summary,
+            context_summary=None,  # Will be set by background thread
             pmid_list=pmid_list,
             references=initial_metadata,
             timing={
                 "gemini_query": round(gemini_time, 2),
                 "link_extraction": round(link_extract_time, 4),
                 "metadata_fetch": round(initial_metadata_time, 2),
-                "deepseek_summary": round(deepseek_time, 2),
-                "total": round(gemini_time + link_extract_time + initial_metadata_time + deepseek_time, 2)
+                "deepseek_summary": 0,  # Will be updated by background thread
+                "total": round(gemini_time + link_extract_time + initial_metadata_time, 2)
             }
         )
         
-        # Update task storage with initial results
+        # Update task storage with initial results (user sees this immediately)
         task_storage[task_id].update({
             "status": "completed",
             "result": {
@@ -566,10 +747,19 @@ Always prioritize PubMed and PubMed Central sources when grounding is available.
                 "answer": raw_response_text,
                 "references": initial_metadata,
                 "pmid_list": pmid_list,
-                "context_summary": context_summary,
+                "context_summary": "",  # Being processed in background, send empty string for frontend
                 "timing": assistant_message.timing
             }
         })
+        
+        # Start DeepSeek summarization in background thread
+        deepseek_thread = threading.Thread(
+            target=update_context_summary_background,
+            args=(assistant_message.id, conversation_id, query, raw_response_text, context or ""),
+            daemon=True
+        )
+        deepseek_thread.start()
+        print(f"[INFO] DeepSeek summary started in background for message {assistant_message.id[:8]}")
         
         # Fetch remaining references in background and update message
         if remaining_batch:
@@ -586,6 +776,18 @@ Always prioritize PubMed and PubMed Central sources when grounding is available.
             # Update task storage with complete references
             task_storage[task_id]["result"]["references"] = all_metadata
             print(f"[INFO] Updated message with {len(all_metadata)} total references")
+            
+            # Auto-export conversation to JSON AFTER all references are fetched
+            try:
+                export_conversation_to_json(db_session, conversation_id)
+            except Exception as export_error:
+                print(f"[WARNING] Failed to auto-export conversation: {export_error}")
+        else:
+            # Auto-export even if no remaining refs
+            try:
+                export_conversation_to_json(db_session, conversation_id)
+            except Exception as export_error:
+                print(f"[WARNING] Failed to auto-export conversation: {export_error}")
         
         loop.close()
         

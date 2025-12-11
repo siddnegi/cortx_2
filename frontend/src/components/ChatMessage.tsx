@@ -213,12 +213,12 @@ const ChatMessage: React.FC<ChatMessageProps> = ({ message }) => {
                   <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                   </svg>
-                  Performance: {message.timing.total.toFixed(1)}s total
+                  Performance: {message.timing.total?.toFixed(1) || '0.0'}s total
                 </summary>
                 <div className="mt-2 space-y-1 pl-4">
-                  <div>Gemini Query: {message.timing.gemini_query.toFixed(2)}s</div>
-                  <div>Metadata Fetch: {message.timing.metadata_fetch.toFixed(2)}s</div>
-                  <div>DeepSeek Summary: {message.timing.deepseek_summary.toFixed(2)}s</div>
+                  <div>Gemini Query: {message.timing.gemini_query?.toFixed(2) || '0.00'}s</div>
+                  <div>Metadata Fetch: {message.timing.metadata_fetch?.toFixed(2) || '0.00'}s</div>
+                  <div>DeepSeek Summary: {message.timing.deepseek_summary?.toFixed(2) || '0.00'}s</div>
                 </div>
               </details>
             </div>
