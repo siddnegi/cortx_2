@@ -616,7 +616,8 @@ def process_query_background(
         extract_pubmed_pmc_id,
         fetch_metadata,
         get_deepseek_summary,
-        sanitize_response
+        sanitize_response,
+        resolve_urls_batch
     )
     
     # Create new DB session for background task
@@ -696,20 +697,61 @@ Always prioritize PubMed and PubMed Central sources when grounding is available.
         grounding_links = loop.run_until_complete(extract_links_from_response(gemini_response))
         link_extract_time = time.time() - link_extract_start
         
-        # Extract PMIDs
-        pmid_list = []
-        for link in grounding_links:
-            pub_id = extract_pubmed_pmc_id(link)
-            if pub_id:
-                pmid_list.append(pub_id)
+        # Build mapping: chunk_index -> (pub_id, clean_url)
+        # Only include chunks that resolve to PubMed/PMC
+        chunk_to_pubid = {}  # chunk_idx -> (pub_id, clean_url)
+        pmid_list = []  # Ordered list of unique PMIDs
+        
+        if gemini_response.candidates and gemini_response.candidates[0].grounding_metadata:
+            chunks = gemini_response.candidates[0].grounding_metadata.grounding_chunks
+            for idx, chunk in enumerate(chunks):
+                vertex_url = chunk.web.uri
+                # Resolve the Vertex URL to get actual PubMed/PMC URL
+                resolved_urls = loop.run_until_complete(resolve_urls_batch([vertex_url]))
+                if resolved_urls:
+                    resolved_url = resolved_urls[0]
+                    pub_id = extract_pubmed_pmc_id(resolved_url)
+                    if pub_id:  # Only include if it's a valid PubMed/PMC source
+                        # Generate clean PubMed/PMC URL
+                        if pub_id.startswith("PMC"):
+                            clean_url = f"https://pmc.ncbi.nlm.nih.gov/articles/{pub_id}/"
+                        else:
+                            pmid_num = pub_id.replace("PMID:", "")
+                            clean_url = f"https://pubmed.ncbi.nlm.nih.gov/{pmid_num}/"
+                        
+                        chunk_to_pubid[idx] = (pub_id, clean_url)
+                        
+                        # Add to pmid_list if not already present
+                        if pub_id not in pmid_list:
+                            pmid_list.append(pub_id)
+        
+        # Reorder pmid_list to match metadata fetch order: PMID first, then PMC
+        # This ensures citation numbers match the reference list order shown to users
+        pmid_only = [pid for pid in pmid_list if pid.startswith("PMID:")]
+        pmc_only = [pid for pid in pmid_list if pid.startswith("PMC")]
+        pmid_list_ordered = pmid_only + pmc_only  # Final order matching reference display
+        
+        # Now build chunk_to_ref_map: chunk_idx -> {position: int, url: str}
+        # Position corresponds to the ordered list (1-based)
+        chunk_to_ref_map = {}
+        for chunk_idx, (pub_id, clean_url) in chunk_to_pubid.items():
+            position = pmid_list_ordered.index(pub_id) + 1  # 1-based position in display order
+            chunk_to_ref_map[chunk_idx] = {
+                'position': position,
+                'url': clean_url
+            }
+        
+        # Add citations to the response - only PubMed/PMC, numbered by reference list position
+        from research_pipeline import add_citations
+        text_with_citations = add_citations(gemini_response, chunk_to_ref_map)
+        
+        # Use the ordered list for metadata fetching
+        pmid_list = pmid_list_ordered  # Replace with ordered version
         
         # Fetch metadata - FIRST 3 references only
         metadata_start = time.time()
-        pmid_only = [pid for pid in pmid_list if pid.startswith("PMID:")]
-        pmc_only = [pid for pid in pmid_list if pid.startswith("PMC")]
-        
-        initial_batch = pmid_only[:3] if pmid_only else pmid_list[:3]
-        remaining_batch = pmid_only[3:] + pmc_only if pmid_only else pmid_list[3:]
+        initial_batch = pmid_list[:3]
+        remaining_batch = pmid_list[3:]
         
         initial_metadata = []
         if initial_batch:
@@ -721,11 +763,12 @@ Always prioritize PubMed and PubMed Central sources when grounding is available.
         
         # Save assistant message WITHOUT context_summary (will be updated in background)
         # This allows us to return result to user faster
+        # Store both raw text and text_with_citations (citations added)
         assistant_message = crud.create_message(
             db_session,
             conversation_id,
             "assistant",
-            raw_response_text,
+            text_with_citations,  # Use version with inline citations
             context_summary=None,  # Will be set by background thread
             pmid_list=pmid_list,
             references=initial_metadata,
@@ -919,12 +962,15 @@ async def stream_query_conversation(
                 full_prompt = (
                     f"CONTEXT FROM PREVIOUS TURN:{context}\n\n"
                     f"Question: {request.query}\n\n"
-                    f"IMPORTANT: Use ONLY PubMed and PubMed Central sources for grounding."
+                    f"IMPORTANT: Use ONLY PubMed and PubMed Central sources for grounding.\n\n"
+                    f"ANSWER FORMAT: The answer should be formatted in the language that is relevant to physcians, dont make lay man and generlaised statements. Avoid saying things like 'generally considered..' 'often recommended' etc. Say it like 'according to guidlines by xyz', 'clinical trials conducted by xyz showed...', 'as per xyz research by abc journal...' and so on."
                 )
             else:
                 full_prompt = (
                     f"Question: {request.query}\n\n"
                     f"IMPORTANT: Use ONLY PubMed and PubMed Central sources for grounding."
+                    f"ANSWER FORMAT: The answer should be formatted in the language that is relevant to physcians, dont make lay man and generlaised statements. Avoid saying things like 'generally considered..' 'often recommended' etc. Say it like 'according to guidlines by xyz', 'clinical trials conducted by xyz showed...', 'as per xyz research by abc journal...' and so on."
+
                 )
             
             # Stream Gemini response with guardrails
@@ -935,18 +981,20 @@ async def stream_query_conversation(
             system_instruction = """You are a specialized medical research assistant designed exclusively for healthcare professionals.
 
 STRICT GUARDRAILS:
-1. SCOPE RESTRICTION: Only answer questions related to biomedical research, clinical medicine, healthcare, and topics relevant to medical professionals. If asked about non-medical topics (e.g., general knowledge, entertainment, politics, technology unrelated to medicine), politely decline and state: "I can only assist with biomedical and clinical research questions. Please ask a question related to medicine or healthcare."
+1. SCOPE RESTRICTION: Only answer questions related to biomedical research, clinical medicine, healthcare, and topics relevant to medical professionals. If asked about non-medical topics (e.g., general knowledge, entertainment, politics, technology unrelated to medicine), politely decline.
 
 2. CITATION FORMAT: Never include inline citation markers such as [1], [2], (1), (2), or numbered references in your answer. Never include URLs or links in your text. The grounding system will handle citations separately.
 
-3. CLINICAL DEPTH: Provide detailed, evidence-based answers suitable for medical professionals making clinical decisions. Include:
+3. ANSWER FORMAT: The answer should be formatted in the language that is relevant to physcians, dont make lay man and generlaised statements. Avoid saying things like "generally considered.." "often recommended" etc. Say it like "according to guidlines by xyz", " clinical trials conducted by xyz showed...", "as per xyz research by abc journal..." and so on. 
+
+4. CLINICAL DEPTH: Provide detailed, evidence-based answers suitable for medical professionals making clinical decisions. Include:
    - Relevant clinical context and mechanisms
    - Key findings from research with appropriate nuance
    - Clinical implications and considerations
    - Limitations or caveats when applicable
    - Sufficient detail for informed decision-making
 
-4. TONE: Professional, precise, and confident. Avoid phrases like "As an AI" or "I'm a language model". Present information directly as a knowledgeable medical reference.
+5. TONE: Professional, precise, and confident. Avoid phrases like "As an AI" or "I'm a language model". Present information directly as a knowledgeable medical reference.
 
 Always prioritize PubMed and PubMed Central sources when grounding is available."""
             

@@ -620,7 +620,19 @@ async def fetch_metadata(id_list):
 
 """## Add citations"""
 
-def add_citations(response):
+def add_citations(response, chunk_to_ref_map=None):
+    """
+    Add inline citations to response text using reference list positions.
+    
+    Args:
+        response: Gemini response object with grounding metadata
+        chunk_to_ref_map: Dict mapping chunk_index -> reference_position (1-based)
+                         Only chunks with valid PubMed/PMC IDs are included
+                         If None or chunk not in map, citation is skipped
+    
+    Returns:
+        Text with inline citations in format [1](url)[2](url) matching reference list
+    """
     text = response.text
     supports = response.candidates[0].grounding_metadata.grounding_supports
     chunks = response.candidates[0].grounding_metadata.grounding_chunks
@@ -631,15 +643,21 @@ def add_citations(response):
     for support in sorted_supports:
         end_index = support.segment.end_index
         if support.grounding_chunk_indices:
-            # Create citation string like [1](link1)[2](link2)
+            # Create citation string like [1](url)[2](url)
             citation_links = []
-            for i in support.grounding_chunk_indices:
-                if i < len(chunks):
-                    uri = chunks[i].web.uri
-                    citation_links.append(f"[{i + 1}]({uri})")
-
-            citation_string = ", ".join(citation_links)
-            text = text[:end_index] + citation_string + text[end_index:]
+            for chunk_idx in support.grounding_chunk_indices:
+                # Only add citation if this chunk maps to a valid PubMed/PMC reference
+                if chunk_to_ref_map and chunk_idx in chunk_to_ref_map:
+                    ref_data = chunk_to_ref_map[chunk_idx]
+                    ref_position = ref_data['position']
+                    ref_url = ref_data['url']
+                    citation_links.append(f"[{ref_position}]({ref_url})")
+            
+            # Only insert if we have valid citations
+            if citation_links:
+                # Join without spaces for cleaner rendering: [1](url)[2](url)
+                citation_string = "".join(citation_links)
+                text = text[:end_index] + citation_string + text[end_index:]
 
     return text
 
