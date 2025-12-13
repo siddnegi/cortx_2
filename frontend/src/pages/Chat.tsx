@@ -10,7 +10,7 @@ import ChatInput from '../components/ChatInput';
 import Header from '../components/Header';
 
 const Chat: React.FC = () => {
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   const { updateMessageCache } = useChat();
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [currentConversation, setCurrentConversation] = useState<string | null>(null);
@@ -419,7 +419,6 @@ const Chat: React.FC = () => {
           onNewConversation={createNewConversation}
           onDeleteConversation={deleteConversation}
           user={user}
-          onLogout={logout}
           isOpen={sidebarOpen}
           onToggle={() => setSidebarOpen(!sidebarOpen)}
           activeConversations={activeConversations}

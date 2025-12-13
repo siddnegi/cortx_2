@@ -9,7 +9,6 @@ interface SidebarProps {
   onNewConversation: () => void;
   onDeleteConversation: (id: string) => void;
   user: User | null;
-  onLogout: () => void;
   isOpen: boolean;
   onToggle: () => void;
   activeConversations?: Set<string>; // Conversations with pending tasks
@@ -21,7 +20,6 @@ const Sidebar: React.FC<SidebarProps> = ({
   onSelectConversation,
   onNewConversation,
   user,
-  onLogout,
   isOpen,
   onToggle,
   activeConversations = new Set(),
