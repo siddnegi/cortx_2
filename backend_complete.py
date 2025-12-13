@@ -952,7 +952,7 @@ async def query_conversation(
         "status": "pending",
         "conversation_id": conversation_id,
         "user_message_id": user_message.id,
-        "created_at": datetime.utcnow().isoformat()
+        "created_at": datetime.now().isoformat()
     }
     
     # Add background task

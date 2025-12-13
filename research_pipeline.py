@@ -746,8 +746,8 @@ def add_citations_with_doi_mapping(response, vertex_to_citation_map):
 """## Configuration"""
 
 # Lazy load google.genai only when needed
-from google import genai
-from google.genai import types
+import google.generativeai as genai
+from google.generativeai import types
 
 GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY")
 OPENROUTER_API_KEY = os.getenv("OPENROUTER_API_KEY")
