@@ -34,8 +34,8 @@ import auth
 load_dotenv(override=True)
 
 # Initialize Gemini client (lazy load)
-import google.generativeai as genai
-from google.generativeai import types
+from google import genai
+from google.genai import types
 
 GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY")
 client_gemini = None  # Will be initialized on first use
