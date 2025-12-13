@@ -12,16 +12,16 @@ const ChatMessage: React.FC<ChatMessageProps> = ({ message }) => {
   const [showAllReferences, setShowAllReferences] = useState(false);
   const [loadingMoreReferences, setLoadingMoreReferences] = useState(false);
   const [initialReferenceCount] = useState(message.references?.length || 0);
+  const [activeCitationTooltip, setActiveCitationTooltip] = useState<number | null>(null);
 
   const displayedReferences = showAllReferences 
     ? message.references 
     : message.references?.slice(0, 3);
   
-  // Show "Show More" button if:
-  // 1. Currently have more than 3 references, OR
-  // 2. Have exactly 3 references (might be loading more)
-  const potentiallyHasMore = message.references && message.references.length >= 3;
+  // Show "Show More" button only if we actually have more than 3 references
   const hasMoreReferences = message.references && message.references.length > 3;
+  // Show loading state if we have exactly 3 and haven't checked for more yet
+  const potentiallyHasMore = hasMoreReferences;
 
   // Check if new references were added
   React.useEffect(() => {
@@ -33,10 +33,6 @@ const ChatMessage: React.FC<ChatMessageProps> = ({ message }) => {
   const handleShowMore = () => {
     if (hasMoreReferences) {
       setShowAllReferences(!showAllReferences);
-    } else {
-      // Only 3 references currently, they might be loading
-      setLoadingMoreReferences(true);
-      setShowAllReferences(true);
     }
   };
 
@@ -105,6 +101,56 @@ const ChatMessage: React.FC<ChatMessageProps> = ({ message }) => {
                     ) : (
                       <code className="block bg-gray-100 p-3 rounded-lg text-sm font-mono overflow-x-auto my-3" {...props} />
                     ),
+                  a: ({node, children, ...props}) => {
+                    // Check if this is a citation link (format: [1], [2], etc.)
+                    const childText = children?.toString() || '';
+                    const isCitation = /^\[\d+\]$/.test(childText);
+                    
+                    if (isCitation) {
+                      // Extract citation number
+                      const citationNum = parseInt(childText.replace(/[\[\]]/g, ''));
+                      const reference = message.references?.[citationNum - 1];
+                      const journalName = reference?.journal || 'Journal information not available';
+                      
+                      return (
+                        <span className="relative inline-block group">
+                          <a 
+                            {...props} 
+                            className="citation-link inline-flex items-center justify-center min-w-[24px] px-1 mx-0.5 text-sm font-bold text-blue-600 hover:text-blue-800 transition-all duration-200 hover:scale-110 no-underline cursor-pointer"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={(e) => {
+                              // On mobile, show tooltip on first click, navigate on second click
+                              if (window.innerWidth < 768) {
+                                if (activeCitationTooltip === citationNum) {
+                                  setActiveCitationTooltip(null);
+                                  // Let the link navigate
+                                } else {
+                                  e.preventDefault();
+                                  setActiveCitationTooltip(citationNum);
+                                }
+                              }
+                            }}
+                          >
+                            {children}
+                          </a>
+                          {/* Tooltip - show on hover (desktop) or click (mobile) */}
+                          <div className={`citation-tooltip absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-3 py-2 bg-gray-900 text-white text-xs rounded-lg whitespace-nowrap pointer-events-none z-50 ${
+                            activeCitationTooltip === citationNum 
+                              ? 'opacity-100 visible' 
+                              : 'opacity-0 invisible group-hover:opacity-100 group-hover:visible'
+                          } transition-all duration-200`}>
+                            {journalName}
+                            {/* Arrow */}
+                            <div className="absolute top-full left-1/2 transform -translate-x-1/2 border-4 border-transparent border-t-gray-900"></div>
+                          </div>
+                        </span>
+                      );
+                    }
+                    
+                    // Regular link
+                    return <a {...props} className="text-blue-600 hover:text-blue-800 underline" target="_blank" rel="noopener noreferrer">{children}</a>;
+                  },
                 }}
               >
                 {message.content}

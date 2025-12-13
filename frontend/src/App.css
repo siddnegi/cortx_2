@@ -40,3 +40,34 @@
 .read-the-docs {
   color: #888;
 }
+
+/* Citation Link Styling */
+.citation-link {
+  position: relative;
+  transition: all 0.2s ease-in-out;
+  font-weight: 700;
+}
+
+.citation-link:hover {
+  transform: scale(1.15);
+  text-shadow: 0 2px 4px rgba(37, 99, 235, 0.3);
+}
+
+.citation-link:active {
+  transform: scale(1.05);
+}
+
+/* Citation Tooltip */
+.citation-tooltip {
+  max-width: 300px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+/* Mobile: Keep tooltip visible when active */
+@media (max-width: 768px) {
+  .citation-tooltip {
+    pointer-events: auto;
+  }
+}

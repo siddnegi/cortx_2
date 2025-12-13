@@ -919,6 +919,13 @@ def sanitize_response(text: str) -> str:
     s = re.sub(r"\(\d+(?:\s*,\s*\d+)*\)", "", s)  # (1), (1, 2), (1, 2, 3)
     s = re.sub(r"\(\d+\s*-\s*\d+\)", "", s)  # (1-3), (4-6)
     
+    # Remove stray superscript numbers (citation artifacts)
+    s = re.sub(r"\^\d+", "", s)  # ^1, ^2, ^3
+    s = re.sub(r"\d+(?=\s*$)", "", s, flags=re.MULTILINE)  # Numbers at end of lines
+    
+    # Remove Chinese/Japanese/Korean characters (sometimes Gemini hallucinates these)
+    s = re.sub(r"[\u4e00-\u9fff\u3040-\u309f\u30a0-\u30ff\uac00-\ud7af]+", "", s)
+    
     # Remove URLs
     s = re.sub(r"https?://[^\s]+", "", s)
     s = re.sub(r"www\.[^\s]+", "", s)
