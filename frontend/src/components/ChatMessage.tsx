@@ -8,11 +8,50 @@ interface ChatMessageProps {
 
 const ChatMessage: React.FC<ChatMessageProps> = ({ message }) => {
   const isUser = message.role === 'user';
-  const isLoading = message.content === '...';
+  const isLoading = message.content === 'loading' || message.content === '...' || message.content === 'Thinking...' || message.content === 'Processing query...';
   const [showAllReferences, setShowAllReferences] = useState(false);
   const [loadingMoreReferences, setLoadingMoreReferences] = useState(false);
   const [initialReferenceCount] = useState(message.references?.length || 0);
   const [activeCitationTooltip, setActiveCitationTooltip] = useState<number | null>(null);
+  const [loadingStage, setLoadingStage] = useState(0);
+
+  const loadingStages = [
+    'Preprocessing query',
+    'Retrieving peer-reviewed research',
+    'Reviewing data',
+    'Prioritising evidence',
+    'Bringing everything together'
+  ];
+
+  // Stage durations in milliseconds (last stage takes longest)
+  const stageDurations = [2000, 2000, 2500, 3000, 8000]; // Last stage 8s (most time-consuming)
+
+  // Progress through loading stages with variable timing
+  React.useEffect(() => {
+    if (isLoading) {
+      setLoadingStage(0); // Always start from beginning
+      
+      let currentStage = 0;
+      const timeouts: NodeJS.Timeout[] = [];
+      
+      // Schedule stage transitions
+      let cumulativeDelay = 0;
+      for (let i = 0; i < loadingStages.length - 1; i++) {
+        cumulativeDelay += stageDurations[i];
+        const timeout = setTimeout(() => {
+          setLoadingStage(i + 1);
+        }, cumulativeDelay);
+        timeouts.push(timeout);
+      }
+      
+      // Cleanup all timeouts
+      return () => {
+        timeouts.forEach(timeout => clearTimeout(timeout));
+      };
+    } else {
+      setLoadingStage(0); // Reset when not loading
+    }
+  }, [isLoading]);
 
   const displayedReferences = showAllReferences 
     ? message.references 
@@ -57,19 +96,39 @@ const ChatMessage: React.FC<ChatMessageProps> = ({ message }) => {
               )}
             </div>
             <span className="text-sm font-medium text-gray-700">
-              {isUser ? 'You' : 'Cortx AI'}
+              {isUser ? 'You' : 'CortxAI'}
             </span>
           </div>
 
           {/* Content */}
           {isLoading ? (
-            <div className="flex items-center gap-3">
-              <div className="flex gap-1">
-                <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }}></div>
-                <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '150ms' }}></div>
-                <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '300ms' }}></div>
+            <div className="space-y-3">
+              {/* Current loading stage with emphasis */}
+              <div className="flex items-center gap-3">
+                <div className="flex gap-1">
+                  <div className="w-2 h-2 bg-blue-500 rounded-full animate-bounce" style={{ animationDelay: '0ms' }}></div>
+                  <div className="w-2 h-2 bg-blue-500 rounded-full animate-bounce" style={{ animationDelay: '150ms' }}></div>
+                  <div className="w-2 h-2 bg-blue-500 rounded-full animate-bounce" style={{ animationDelay: '300ms' }}></div>
+                </div>
+                <span className="text-gray-900 text-sm font-medium">{loadingStages[loadingStage]}</span>
               </div>
-              <span className="text-gray-600 text-sm">{message.content}</span>
+              {/* Progress indicator showing all stages */}
+              <div className="space-y-1.5 pl-1">
+                {loadingStages.map((stage, idx) => (
+                  <div key={idx} className="flex items-center gap-2 text-xs">
+                    <div className={`w-1.5 h-1.5 rounded-full ${
+                      idx < loadingStage ? 'bg-green-500' : 
+                      idx === loadingStage ? 'bg-blue-500 animate-pulse' : 
+                      'bg-gray-300'
+                    }`}></div>
+                    <span className={`${
+                      idx < loadingStage ? 'text-green-600 line-through' : 
+                      idx === loadingStage ? 'text-blue-600 font-medium' : 
+                      'text-gray-400'
+                    }`}>{stage}</span>
+                  </div>
+                ))}
+              </div>
             </div>
           ) : (
             <div className="prose prose-sm max-w-none prose-headings:font-bold prose-h1:text-2xl prose-h2:text-xl prose-h3:text-lg prose-p:my-2 prose-p:leading-7 prose-ul:my-2 prose-ol:my-2 prose-li:my-1 prose-strong:font-semibold prose-strong:text-black">

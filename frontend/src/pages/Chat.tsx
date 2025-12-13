@@ -7,6 +7,7 @@ import { API_ENDPOINTS } from '../config/api';
 import Sidebar from '../components/Sidebar';
 import ChatMessage from '../components/ChatMessage';
 import ChatInput from '../components/ChatInput';
+import Header from '../components/Header';
 
 const Chat: React.FC = () => {
   const { user, logout } = useAuth();
@@ -25,9 +26,18 @@ const Chat: React.FC = () => {
     loadConversations();
   }, []);
 
+  // Track if we're creating a new conversation to avoid loading messages immediately
+  const isCreatingNewConversation = useRef(false);
+
   // Load messages when conversation changes
   useEffect(() => {
     if (currentConversation) {
+      // Skip loading if we just created this conversation (first message is being sent)
+      if (isCreatingNewConversation.current) {
+        isCreatingNewConversation.current = false;
+        return;
+      }
+      
       // Always load from backend on conversation change
       loadMessages(currentConversation);
       
@@ -70,9 +80,21 @@ const Chat: React.FC = () => {
     }
   }, [conversations]);
 
-  // Auto-scroll to bottom when messages change
+  // Auto-scroll to bottom only when user sends a message
+  const prevMessagesLengthRef = useRef(messages.length);
+  
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    const isNewMessage = messages.length > prevMessagesLengthRef.current;
+    const lastMessage = messages[messages.length - 1];
+    
+    // Only scroll if:
+    // 1. A new message was added (not just content update)
+    // 2. The last message is from the user (not assistant updates)
+    if (isNewMessage && lastMessage?.role === 'user') {
+      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    }
+    
+    prevMessagesLengthRef.current = messages.length;
   }, [messages]);
 
   // Cleanup on unmount - abort all active requests and polls
@@ -107,16 +129,10 @@ const Chat: React.FC = () => {
   };
 
   const createNewConversation = async () => {
-    try {
-      const response = await api.post(API_ENDPOINTS.conversations, {
-        title: 'New Conversation',
-      });
-      const newConv = response.data;
-      setConversations([newConv, ...conversations]);
-      setCurrentConversation(newConv.id);
-    } catch (error) {
-      console.error('Failed to create conversation:', error);
-    }
+    // Don't create a blank conversation in backend
+    // Just switch to empty state - conversation will be created when user sends first message
+    setCurrentConversation(null);
+    setMessages([]);
   };
 
   const deleteConversation = async (id: string) => {
@@ -140,6 +156,9 @@ const Chat: React.FC = () => {
         });
         const newConv = response.data;
         setConversations([newConv, ...conversations]);
+        
+        // Flag that we're creating a new conversation to prevent loadMessages from running
+        isCreatingNewConversation.current = true;
         setCurrentConversation(newConv.id);
         
         // Send message to new conversation
@@ -178,7 +197,7 @@ const Chat: React.FC = () => {
     const loadingMessage: Message = {
       id: loadingMessageId,
       role: 'assistant',
-      content: 'Thinking...',
+      content: 'loading',
       created_at: new Date().toISOString(),
     };
     updateMessages(prev => [...prev, loadingMessage]);
@@ -385,58 +404,52 @@ const Chat: React.FC = () => {
   };
 
   return (
-    <div className="flex h-screen bg-gray-50">
-      {/* Sidebar */}
-      <Sidebar
-        conversations={conversations}
-        currentConversation={currentConversation}
-        onSelectConversation={setCurrentConversation}
-        onNewConversation={createNewConversation}
-        onDeleteConversation={deleteConversation}
-        user={user}
-        onLogout={logout}
-        isOpen={sidebarOpen}
-        onToggle={() => setSidebarOpen(!sidebarOpen)}
-        activeConversations={activeConversations}
-      />
+    <>
+      <Header />
+      <div className="flex h-screen bg-gray-50 pt-16">
+        {/* Sidebar */}
+        <Sidebar
+          conversations={conversations}
+          currentConversation={currentConversation}
+          onSelectConversation={setCurrentConversation}
+          onNewConversation={createNewConversation}
+          onDeleteConversation={deleteConversation}
+          user={user}
+          onLogout={logout}
+          isOpen={sidebarOpen}
+          onToggle={() => setSidebarOpen(!sidebarOpen)}
+          activeConversations={activeConversations}
+        />
 
-      {/* Main Chat Area */}
-      <div className="flex-1 flex flex-col">
-        {/* Header */}
-        <div className="bg-white border-b border-gray-200 px-6 py-4 flex items-center">
-          <button
-            onClick={() => setSidebarOpen(!sidebarOpen)}
-            className="mr-4 p-2 hover:bg-gray-100 rounded-lg lg:hidden"
-          >
-            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
-            </svg>
-          </button>
-          
-          <div>
-            <h1 className="text-xl font-semibold text-gray-900">Cortx AI</h1>
-            <p className="text-sm text-gray-600">Medical Research Assistant</p>
+        {/* Main Chat Area */}
+        <div className="flex-1 flex flex-col">
+          {/* Mobile Menu Button */}
+          <div className="bg-white border-b border-gray-200 px-6 py-4 flex items-center lg:hidden">
+            <button
+              onClick={() => setSidebarOpen(!sidebarOpen)}
+              className="p-2 hover:bg-gray-100 rounded-lg"
+            >
+              <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
+              </svg>
+            </button>
           </div>
-        </div>
 
         {/* Messages */}
         <div className="flex-1 overflow-y-auto px-4 py-6">
           <div className="max-w-4xl mx-auto space-y-6">
-            {messages.length === 0 && (
-              <div className="text-center py-12">
-                <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                  <svg className="w-8 h-8 text-black" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" />
-                  </svg>
-                </div>
-                <h2 className="text-2xl font-semibold text-gray-900 mb-2">Welcome, Dr. {user?.full_name?.split(' ')[1]}</h2>
-                <p className="text-gray-600">Start a conversation by asking a medical research question</p>
+            {messages.length === 0 ? (
+              <div className="flex flex-col items-center justify-center h-full min-h-[60vh]">
+                <h1 className="text-4xl font-bold text-gray-900 mb-3 animate-fade-in">CortxAI</h1>
+                <p className="text-gray-600 text-lg animate-fade-in" style={{ animationDelay: '0.2s' }}>
+                  Start a conversation by asking a medical research question
+                </p>
               </div>
+            ) : (
+              messages.map((message) => (
+                <ChatMessage key={message.id} message={message} />
+              ))
             )}
-
-            {messages.map((message) => (
-              <ChatMessage key={message.id} message={message} />
-            ))}
             
             <div ref={messagesEndRef} />
           </div>
@@ -446,6 +459,7 @@ const Chat: React.FC = () => {
         <ChatInput onSend={sendMessage} />
       </div>
     </div>
+    </>
   );
 };
 

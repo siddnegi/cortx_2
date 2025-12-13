@@ -688,7 +688,8 @@ def add_citations_with_doi_mapping(response, vertex_to_citation_map):
         str: Text with inline [N] citations that link to DOI/PubMed URLs
     """
     try:
-        text = response.text
+        # CRITICAL: Sanitize FIRST to remove Gemini's own citation markers [1], [2], etc.
+        text = sanitize_response(response.text)
         
         if not hasattr(response, 'candidates') or not response.candidates:
             return text
@@ -827,14 +828,18 @@ def extract_pubmed_pmc_id(url: str):
 
 async def extract_links_from_response(response):
     """Extracts and resolves all unique grounding links from Gemini metadata."""
-    if not response.candidates or not response.candidates[0].grounding_metadata:
-        return []
+    try:
+        if not response.candidates or not response.candidates[0].grounding_metadata:
+            return []
 
-    supports = response.candidates[0].grounding_metadata.grounding_supports
-    chunks = response.candidates[0].grounding_metadata.grounding_chunks
+        grounding = response.candidates[0].grounding_metadata
+        supports = grounding.grounding_supports if hasattr(grounding, 'grounding_supports') else None
+        chunks = grounding.grounding_chunks if hasattr(grounding, 'grounding_chunks') else None
+        
+        if not supports or not chunks:
+            return []
 
-    collected_links = []
-    if supports:
+        collected_links = []
         for support in supports:
             if support.grounding_chunk_indices:
                 for idx in support.grounding_chunk_indices:
@@ -842,10 +847,13 @@ async def extract_links_from_response(response):
                         uri = chunks[idx].web.uri
                         collected_links.append(uri)
 
-    unique_links = list(set(collected_links))
-    # Resolve URLs in parallel (async)
-    final_resolved_links = await resolve_urls_batch(unique_links)
-    return list(set(final_resolved_links))
+        unique_links = list(set(collected_links))
+        # Resolve URLs in parallel (async)
+        final_resolved_links = await resolve_urls_batch(unique_links)
+        return list(set(final_resolved_links))
+    except Exception as e:
+        print(f"[WARNING] Failed to extract links: {e}")
+        return []
 
 
 def sanitize_response(text: str) -> str:

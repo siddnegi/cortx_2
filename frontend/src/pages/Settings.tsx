@@ -1,6 +1,7 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
+import Header from '../components/Header';
 
 const Settings: React.FC = () => {
   const { user } = useAuth();
@@ -10,7 +11,9 @@ const Settings: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-white">
-      <div className="max-w-3xl mx-auto px-4 py-12">
+      <Header />
+      <div className="min-h-screen flex items-center">
+        <div className="max-w-3xl mx-auto px-4 py-12 w-full mt-16">
         {/* Header */}
         <div className="mb-8">
           <button
@@ -104,6 +107,7 @@ const Settings: React.FC = () => {
               />
             </div>
           </div>
+        </div>
         </div>
       </div>
     </div>
