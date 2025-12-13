@@ -65,10 +65,32 @@
   line-height: 1.4;
 }
 
-/* Mobile: Keep tooltip visible when active */
+/* Mobile Optimizations */
 @media (max-width: 768px) {
   .citation-tooltip {
     pointer-events: auto;
+    max-width: 250px;
+    font-size: 0.875rem;
+  }
+  
+  /* Better touch targets */
+  button, a, input, textarea, select {
+    min-height: 44px;
+  }
+  
+  /* Prevent text zoom on input focus */
+  input, textarea, select {
+    font-size: 16px !important;
+  }
+  
+  /* Smoother scrolling */
+  * {
+    -webkit-overflow-scrolling: touch;
+  }
+  
+  /* Better tap highlight */
+  * {
+    -webkit-tap-highlight-color: rgba(0, 0, 0, 0.1);
   }
 }
 

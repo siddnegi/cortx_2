@@ -3,30 +3,61 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { API_ENDPOINTS } from '../config/api';
 import axios from 'axios';
+import Header from '../components/Header';
 
-interface LoginProps {
-  onClose: () => void;
-  onSwitchToSignup: () => void;
-}
-
-const Login: React.FC<LoginProps> = ({ onClose, onSwitchToSignup }) => {
+const Login: React.FC = () => {
+  const navigate = useNavigate();
+  const { login } = useAuth();
+  
   const [email, setEmail] = useState('');
   const [otp, setOtp] = useState('');
   const [otpSent, setOtpSent] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  
-  const { login } = useAuth();
-  const navigate = useNavigate();
+  const [resendTimer, setResendTimer] = useState(30);
+  const [canResend, setCanResend] = useState(false);
 
-  const handleSendOtp = async (e: React.FormEvent) => {
-    e.preventDefault();
+  React.useEffect(() => {
+    let interval: number;
+    if (otpSent && resendTimer > 0) {
+      interval = setInterval(() => {
+        setResendTimer((prev) => {
+          if (prev <= 1) {
+            setCanResend(true);
+            return 0;
+          }
+          return prev - 1;
+        });
+      }, 1000);
+    }
+    return () => clearInterval(interval);
+  }, [otpSent, resendTimer]);
+
+  const handleSendOtp = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
     setError('');
     setLoading(true);
 
     try {
       await axios.post(API_ENDPOINTS.sendOtp, { email });
       setOtpSent(true);
+      setResendTimer(30);
+      setCanResend(false);
+    } catch (err: any) {
+      setError(err.response?.data?.detail || 'Failed to send OTP. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleResendOtp = async () => {
+    setError('');
+    setLoading(true);
+
+    try {
+      await axios.post(API_ENDPOINTS.sendOtp, { email });
+      setResendTimer(30);
+      setCanResend(false);
     } catch (err: any) {
       setError(err.response?.data?.detail || 'Failed to send OTP. Please try again.');
     } finally {
@@ -53,24 +84,13 @@ const Login: React.FC<LoginProps> = ({ onClose, onSwitchToSignup }) => {
   };
 
   return (
-    <div 
-      className="fixed inset-0 z-50 bg-black bg-opacity-50 backdrop-blur-sm flex items-center justify-center px-4"
-      onClick={onClose}
-    >
-      <div 
-        className="max-w-md w-full bg-white rounded-xl p-8 shadow-2xl relative"
-        onClick={(e) => e.stopPropagation()}
-      >
-          {/* Close button */}
-          <button
-            onClick={onClose}
-            className="absolute top-6 right-6 text-gray-400 hover:text-gray-600 text-xl"
-          >
-            ✕
-          </button>
-
-          <h2 className="text-2xl font-bold mb-2">Sign In</h2>
-          <p className="text-gray-600 mb-6">
+    <div className="min-h-screen bg-white">
+      <Header />
+      <div className="min-h-screen flex items-center justify-center px-4 pt-20 pb-12">
+        <div className="max-w-md w-full bg-white rounded-xl p-6 sm:p-8 shadow-lg border border-gray-200"
+        >
+          <h2 className="text-2xl sm:text-3xl font-bold mb-2 text-center">Sign In</h2>
+          <p className="text-sm sm:text-base text-gray-600 mb-6 text-center">
             Enter your registered email to receive a one-time password
           </p>
 
@@ -105,7 +125,7 @@ const Login: React.FC<LoginProps> = ({ onClose, onSwitchToSignup }) => {
               <button
                 type="submit"
                 disabled={loading}
-                className="btn-primary w-full text-base py-3 mb-6"
+                className="btn-primary w-full text-sm sm:text-base py-3 sm:py-3.5 mb-6 active:scale-95 transition-transform"
               >
                 {loading ? 'Sending...' : 'Send OTP'}
               </button>
@@ -113,7 +133,7 @@ const Login: React.FC<LoginProps> = ({ onClose, onSwitchToSignup }) => {
               <div className="text-center">
                 <p className="text-sm text-gray-600">
                   Don't have an account?{' '}
-                  <button onClick={onSwitchToSignup} className="text-black font-medium hover:underline">
+                  <button onClick={() => navigate('/signup')} className="text-black font-medium hover:underline">
                     Register here
                   </button>
                 </p>
@@ -156,9 +176,26 @@ const Login: React.FC<LoginProps> = ({ onClose, onSwitchToSignup }) => {
                 >
                   {loading ? 'Verifying...' : 'Verify & Sign In'}
                 </button>
+                
+                <div className="mt-4 text-center">
+                  {canResend ? (
+                    <button
+                      onClick={handleResendOtp}
+                      disabled={loading}
+                      className="text-sm text-black font-medium hover:underline disabled:opacity-50"
+                    >
+                      Resend OTP
+                    </button>
+                  ) : (
+                    <p className="text-sm text-gray-600">
+                      Resend OTP in {resendTimer}s
+                    </p>
+                  )}
+                </div>
               </form>
             </>
           )}
+        </div>
       </div>
     </div>
   );

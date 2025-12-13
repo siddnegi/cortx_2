@@ -1,7 +1,5 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import Login from './Login';
-import Signup from './Signup';
 import Header from '../components/Header';
 
 interface SampleQuestion {
@@ -55,36 +53,34 @@ const sampleQuestions: SampleQuestion[] = [
 const Landing: React.FC = () => {
   const navigate = useNavigate();
   const [showAll, setShowAll] = useState(false);
-  const [showLogin, setShowLogin] = useState(false);
-  const [showSignup, setShowSignup] = useState(false);
   const displayedQuestions = showAll ? sampleQuestions : sampleQuestions.slice(0, 2);
 
   return (
     <div className="min-h-screen bg-white relative">
       <Header />
-      <div className="min-h-screen flex items-center">
-        <div className="max-w-6xl mx-auto px-4 py-12 w-full">
+      <div className="min-h-screen flex items-center pt-16 sm:pt-20">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-4 sm:py-6 w-full">
           {/* Logo and Title */}
           <div className="text-center mb-8 animate-fade-in">
-          <h1 className="text-5xl font-bold mb-4">CortxAI</h1>
-          <p className="text-gray-600 max-w-2xl mx-auto text-sm">
+          <h1 className="font-bold mb-4" style={{ fontSize: 'clamp(2rem, 5vw + 1rem, 4rem)' }}>CortxAI</h1>
+          <p className="text-gray-600 max-w-2xl mx-auto" style={{ fontSize: 'clamp(0.875rem, 1vw + 0.5rem, 1rem)' }}>
             Clinical support tool for physicians, powered by AI models trained exclusively on peer-reviewed medical data and compliant with Indian guidelines
           </p>
         </div>
 
         {/* Sign In Button */}
-        <div className="text-center mb-16 animate-fade-in-delay">
+        <div className="text-center mb-12 sm:mb-16 animate-fade-in-delay">
           <button
-            onClick={() => setShowLogin(true)}
-            className="bg-black text-white px-8 py-3 rounded-lg font-medium hover:bg-gray-800 hover:scale-105 transition-all duration-300 inline-flex items-center gap-2 shadow-lg hover:shadow-xl"
+            onClick={() => navigate('/login')}
+            className="bg-black text-white px-6 sm:px-8 py-3 sm:py-3.5 rounded-lg font-medium hover:bg-gray-800 active:scale-95 transition-all duration-300 inline-flex items-center justify-center gap-2 shadow-lg text-sm sm:text-base w-full sm:w-auto max-w-xs mx-auto"
           >
             <span>→</span>
             Sign In to Get Started
           </button>
-          <p className="text-sm text-gray-600 mt-4">
+          <p className="text-xs sm:text-sm text-gray-600 mt-4">
             New to CortxAI?{' '}
             <button
-              onClick={() => setShowSignup(true)}
+              onClick={() => navigate('/signup')}
               className="text-black font-medium hover:underline"
             >
               Create an Account
@@ -119,15 +115,6 @@ const Landing: React.FC = () => {
         </div>
       </div>
 
-      {/* Login Modal Overlay */}
-      {showLogin && (
-        <Login onClose={() => setShowLogin(false)} onSwitchToSignup={() => { setShowLogin(false); setShowSignup(true); }} />
-      )}
-
-      {/* Signup Modal Overlay */}
-      {showSignup && (
-        <Signup onClose={() => setShowSignup(false)} onSwitchToLogin={() => { setShowSignup(false); setShowLogin(true); }} />
-      )}
     </div>
   );
 };

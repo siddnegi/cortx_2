@@ -24,7 +24,7 @@ const ChatInput: React.FC<ChatInputProps> = ({ onSend, disabled = false }) => {
   };
 
   return (
-    <div className="bg-white border-t border-gray-200 px-4 py-4">
+    <div className="bg-white border-t border-gray-200 px-3 sm:px-4 py-3 sm:py-4">
       <form onSubmit={handleSubmit} className="max-w-4xl mx-auto">
         <div className="flex items-end gap-2">
           <textarea
@@ -32,11 +32,11 @@ const ChatInput: React.FC<ChatInputProps> = ({ onSend, disabled = false }) => {
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={handleKeyDown}
             placeholder="Ask a medical research question..."
-            className="flex-1 px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-black focus:border-transparent resize-none"
+            className="flex-1 px-3 sm:px-4 py-2.5 sm:py-3 text-sm sm:text-base border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-black focus:border-transparent resize-none"
             rows={1}
             disabled={disabled}
             style={{
-              minHeight: '52px',
+              minHeight: '48px',
               maxHeight: '200px',
             }}
             onInput={(e) => {
@@ -48,7 +48,7 @@ const ChatInput: React.FC<ChatInputProps> = ({ onSend, disabled = false }) => {
           <button
             type="submit"
             disabled={disabled || !input.trim()}
-            className="px-4 py-3 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+            className="px-3 sm:px-4 py-2.5 sm:py-3 bg-gray-100 hover:bg-gray-200 active:scale-95 text-gray-700 rounded-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 min-h-[48px]"
           >
             {disabled ? (
               <svg className="animate-spin h-5 w-5" fill="none" viewBox="0 0 24 24">
@@ -62,7 +62,7 @@ const ChatInput: React.FC<ChatInputProps> = ({ onSend, disabled = false }) => {
             )}
           </button>
         </div>
-        <p className="text-xs text-gray-500 mt-2">
+        <p className="text-xs text-gray-500 mt-2 hidden sm:block">
           Press Enter to send, Shift+Enter for new line
         </p>
       </form>

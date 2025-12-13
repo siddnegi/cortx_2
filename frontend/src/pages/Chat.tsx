@@ -11,7 +11,7 @@ import Header from '../components/Header';
 
 const Chat: React.FC = () => {
   const { user, logout } = useAuth();
-  const { messageCache, updateMessageCache } = useChat();
+  const { updateMessageCache } = useChat();
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [currentConversation, setCurrentConversation] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
@@ -410,7 +410,7 @@ const Chat: React.FC = () => {
   return (
     <>
       <Header />
-      <div className="flex h-screen bg-gray-50 pt-16">
+      <div className="flex h-screen bg-gray-50 pt-14 sm:pt-16">
         {/* Sidebar */}
         <Sidebar
           conversations={conversations}
@@ -426,26 +426,27 @@ const Chat: React.FC = () => {
         />
 
         {/* Main Chat Area */}
-        <div className="flex-1 flex flex-col">
-          {/* Mobile Menu Button */}
-          <div className="bg-white border-b border-gray-200 px-6 py-4 flex items-center lg:hidden">
+        <div className="flex-1 flex flex-col relative">
+          {/* Mobile Menu Button - Only show when sidebar is closed */}
+          {!sidebarOpen && (
             <button
-              onClick={() => setSidebarOpen(!sidebarOpen)}
-              className="p-2 hover:bg-gray-100 rounded-lg"
+              onClick={() => setSidebarOpen(true)}
+              className="lg:hidden fixed top-20 left-4 z-[60] p-2.5 bg-white rounded-lg shadow-md hover:shadow-lg active:scale-95 transition-all"
+              aria-label="Toggle menu"
             >
-              <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg className="w-6 h-6 text-gray-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
               </svg>
             </button>
-          </div>
+          )}
 
         {/* Messages */}
-        <div className="flex-1 overflow-y-auto px-4 py-6">
-          <div className="max-w-4xl mx-auto space-y-6">
+        <div className="flex-1 overflow-y-auto px-3 sm:px-4 py-4 sm:py-6 pt-20 lg:pt-4">
+          <div className="max-w-4xl mx-auto space-y-4 sm:space-y-6">
             {messages.length === 0 ? (
-              <div className="flex flex-col items-center justify-center h-full min-h-[60vh]">
-                <h1 className="text-4xl font-bold text-gray-900 mb-3 animate-fade-in">CortxAI</h1>
-                <p className="text-gray-600 text-lg animate-fade-in" style={{ animationDelay: '0.2s' }}>
+              <div className="flex flex-col items-center justify-center h-full min-h-[60vh] px-4 text-center">
+                <h1 className="text-3xl sm:text-4xl font-bold text-gray-900 mb-3 animate-fade-in">CortxAI</h1>
+                <p className="text-gray-600 text-base sm:text-lg animate-fade-in" style={{ animationDelay: '0.2s' }}>
                   Start a conversation by asking a medical research question
                 </p>
               </div>

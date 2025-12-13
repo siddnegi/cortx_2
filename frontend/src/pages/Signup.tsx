@@ -1,11 +1,9 @@
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../contexts/AuthContext';
 import { API_ENDPOINTS } from '../config/api';
 import axios from 'axios';
-
-interface SignupProps {
-  onClose: () => void;
-  onSwitchToLogin: () => void;
-}
+import Header from '../components/Header';
 
 const specialties = [
   'Cardiology',
@@ -27,7 +25,10 @@ const specialties = [
   'Other'
 ];
 
-const Signup: React.FC<SignupProps> = ({ onClose, onSwitchToLogin }) => {
+const Signup: React.FC = () => {
+  const navigate = useNavigate();
+  const { login } = useAuth();
+  
   const [formData, setFormData] = useState({
     first_name: '',
     last_name: '',
@@ -35,15 +36,29 @@ const Signup: React.FC<SignupProps> = ({ onClose, onSwitchToLogin }) => {
     license_number: '',
     specialty: ''
   });
+  const [customSpecialty, setCustomSpecialty] = useState('');
+  const [showCustomInput, setShowCustomInput] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [otp, setOtp] = useState('');
+  const [otpSent, setOtpSent] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
-    setFormData(prev => ({
-      ...prev,
-      [e.target.name]: e.target.value
-    }));
+    const { name, value } = e.target;
+    
+    if (name === 'specialty') {
+      if (value === 'Other') {
+        setShowCustomInput(true);
+        setFormData(prev => ({ ...prev, [name]: '' }));
+      } else {
+        setShowCustomInput(false);
+        setCustomSpecialty('');
+        setFormData(prev => ({ ...prev, [name]: value }));
+      }
+    } else {
+      setFormData(prev => ({ ...prev, [name]: value }));
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -52,19 +67,24 @@ const Signup: React.FC<SignupProps> = ({ onClose, onSwitchToLogin }) => {
     setLoading(true);
 
     try {
+      const finalSpecialty = showCustomInput && customSpecialty.trim() ? customSpecialty.trim() : formData.specialty;
+      
       const signupData = {
         full_name: `${formData.first_name} ${formData.last_name}`.trim(),
         email: formData.email,
-        specialty: formData.specialty,
+        specialty: finalSpecialty,
         license_number: formData.license_number,
         years_of_experience: 0,
         institution: '',
         country: 'India'
       };
 
+      // Register user
       await axios.post(API_ENDPOINTS.signup, signupData);
-      setSuccess(true);
-      setTimeout(() => onClose(), 2000);
+      
+      // Automatically send OTP for verification
+      await axios.post(API_ENDPOINTS.sendOtp, { email: formData.email });
+      setOtpSent(true);
     } catch (err: any) {
       setError(err.response?.data?.detail || 'Registration failed. Please try again.');
     } finally {
@@ -72,40 +92,66 @@ const Signup: React.FC<SignupProps> = ({ onClose, onSwitchToLogin }) => {
     }
   };
 
+  const handleVerifyOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setLoading(true);
+
+    try {
+      const response = await axios.post(API_ENDPOINTS.verifyOtp, { 
+        email: formData.email, 
+        code: otp 
+      });
+      const { access_token, user } = response.data;
+      
+      // Auto-login the user
+      login(access_token, user);
+      setSuccess(true);
+      
+      // Redirect to chat
+      setTimeout(() => navigate('/chat'), 1500);
+    } catch (err: any) {
+      setError(err.response?.data?.detail || 'Invalid OTP. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   if (success) {
     return (
-      <div 
-        className="fixed inset-0 z-50 bg-black bg-opacity-50 backdrop-blur-sm flex items-center justify-center px-4"
-        onClick={onClose}
-      >
-        <div className="max-w-md bg-white rounded-xl p-8 shadow-2xl text-center" onClick={(e) => e.stopPropagation()}>
+      <div className="min-h-screen bg-white">
+        <Header />
+        <div className="min-h-screen flex items-center justify-center px-4">
+          <div className="max-w-md bg-white rounded-xl p-8 shadow-lg border border-gray-200 text-center">
             <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
               <svg className="w-8 h-8 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
               </svg>
             </div>
-            <h2 className="text-2xl font-bold mb-2">Registration Successful!</h2>
+            <h2 className="text-2xl font-bold mb-2">Welcome to CortxAI!</h2>
             <p className="text-gray-600 mb-4">
-              Your account will be reviewed and verified by our team within 6-8 hours before you can access the platform.
+              You're all set. Redirecting you to the chat...
             </p>
-            <p className="text-sm text-gray-500">Redirecting to login...</p>
+            <p className="text-sm text-gray-500">Please wait...</p>
           </div>
         </div>
+      </div>
     );
   }
 
   return (
-    <div 
-      className="fixed inset-0 z-50 bg-black bg-opacity-50 backdrop-blur-sm flex items-center justify-center py-12 px-4 overflow-y-auto"
-      onClick={onClose}
-    >
-      <div 
-        className="max-w-md w-full bg-white rounded-xl p-8 shadow-2xl my-8"
-        onClick={(e) => e.stopPropagation()}
-      >
-          <div className="text-center mb-8">
-            <h1 className="text-3xl font-bold mb-2">Doctor Registration</h1>
-            <p className="text-gray-600">Create your CortxAI account to access medical research assistance</p>
+    <div className="min-h-screen bg-white">
+      <Header />
+      <div className="min-h-screen flex items-center justify-center py-12 px-4 pt-20">
+        <div className="max-w-md w-full bg-white rounded-xl p-6 sm:p-8 shadow-lg border border-gray-200 my-8"
+        >
+          <div className="text-center mb-6 sm:mb-8">
+            <h1 className="text-2xl sm:text-3xl font-bold mb-2">{otpSent ? 'Verify Your Email' : 'Doctor Registration'}</h1>
+            <p className="text-sm sm:text-base text-gray-600">
+              {otpSent 
+                ? 'Enter the OTP sent to your email to complete registration' 
+                : 'Create your CortxAI account to access medical research assistance'}
+            </p>
           </div>
 
           {error && (
@@ -114,14 +160,44 @@ const Signup: React.FC<SignupProps> = ({ onClose, onSwitchToLogin }) => {
             </div>
           )}
 
-          <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4 mb-6">
-            <p className="text-sm text-yellow-800">
-              Your account will be reviewed and verified by our team within 6-8 hours before you can access the platform.
-            </p>
-          </div>
+          {otpSent ? (
+            <form onSubmit={handleVerifyOtp} className="space-y-4">
+              <div>
+                <label htmlFor="otp" className="block text-sm font-medium text-gray-900 mb-2">
+                  Enter OTP
+                </label>
+                <input
+                  id="otp"
+                  type="text"
+                  value={otp}
+                  onChange={(e) => setOtp(e.target.value)}
+                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent"
+                  placeholder="Enter 6-digit code"
+                  required
+                  maxLength={6}
+                />
+              </div>
 
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="grid grid-cols-2 gap-4">
+              <button
+                type="submit"
+                disabled={loading || otp.length !== 6}
+                className="w-full bg-black text-white py-3 rounded-lg font-medium hover:bg-gray-800 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {loading ? 'Verifying...' : 'Verify & Continue'}
+              </button>
+
+              <div className="text-center">
+                <p className="text-sm text-gray-600">
+                  Didn't receive the code?{' '}
+                  <button type="button" onClick={handleSubmit} className="text-black font-medium hover:underline">
+                    Resend OTP
+                  </button>
+                </p>
+              </div>
+            </form>
+          ) : (
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div className="grid grid-cols-2 gap-4">
               <div>
                 <label htmlFor="first_name" className="block text-sm font-medium text-gray-900 mb-2">
                   First Name <span className="text-red-500">*</span>
@@ -190,10 +266,10 @@ const Signup: React.FC<SignupProps> = ({ onClose, onSwitchToLogin }) => {
               <select
                 id="specialty"
                 name="specialty"
-                value={formData.specialty}
+                value={showCustomInput ? 'Other' : formData.specialty}
                 onChange={handleChange}
                 className="input-field"
-                required
+                required={!showCustomInput}
               >
                 <option value="">Select your specialty</option>
                 {specialties.map((spec) => (
@@ -202,6 +278,17 @@ const Signup: React.FC<SignupProps> = ({ onClose, onSwitchToLogin }) => {
                   </option>
                 ))}
               </select>
+              
+              {showCustomInput && (
+                <input
+                  type="text"
+                  value={customSpecialty}
+                  onChange={(e) => setCustomSpecialty(e.target.value)}
+                  className="input-field mt-2"
+                  placeholder="Enter your specialty"
+                  required
+                />
+              )}
             </div>
 
             <button
@@ -211,16 +298,18 @@ const Signup: React.FC<SignupProps> = ({ onClose, onSwitchToLogin }) => {
             >
               {loading ? 'Registering...' : 'Register'}
             </button>
-          </form>
 
-          <div className="mt-6 text-center">
-            <p className="text-sm text-gray-600">
-              Already have an account?{' '}
-              <button onClick={onSwitchToLogin} className="text-black font-medium hover:underline">
-                Log In
-              </button>
-            </p>
-          </div>
+            <div className="mt-6 text-center">
+              <p className="text-sm text-gray-600">
+                Already have an account?{' '}
+                <button type="button" onClick={() => navigate('/login')} className="text-black font-medium hover:underline">
+                  Log In
+                </button>
+              </p>
+            </div>
+          </form>
+          )}
+        </div>
       </div>
     </div>
   );

@@ -31,8 +31,7 @@ const ChatMessage: React.FC<ChatMessageProps> = ({ message }) => {
     if (isLoading) {
       setLoadingStage(0); // Always start from beginning
       
-      let currentStage = 0;
-      const timeouts: NodeJS.Timeout[] = [];
+      const timeouts: number[] = [];
       
       // Schedule stage transitions
       let cumulativeDelay = 0;
@@ -77,9 +76,9 @@ const ChatMessage: React.FC<ChatMessageProps> = ({ message }) => {
 
   return (
     <div className={`flex ${isUser ? 'justify-end' : 'justify-start'}`}>
-      <div className={`max-w-3xl ${isUser ? 'w-full' : 'w-full'}`}>
+      <div className={`${isUser ? 'max-w-[85%] sm:max-w-[75%]' : 'w-full max-w-full'}`}>
         {/* Message Bubble */}
-        <div className={`message-bubble ${isUser ? 'message-user' : 'message-assistant'}`}>
+        <div className={`message-bubble ${isUser ? 'message-user' : 'message-assistant'} text-sm sm:text-base`}>
           {/* Role Badge */}
           <div className="flex items-center gap-2 mb-2">
             <div className={`w-6 h-6 rounded-full flex items-center justify-center ${
@@ -307,25 +306,6 @@ const ChatMessage: React.FC<ChatMessageProps> = ({ message }) => {
                   </button>
                 )}
               </div>
-            </div>
-          )}
-
-          {/* Timing Info */}
-          {!isUser && message.timing && (
-            <div className="mt-3 pt-3 border-t border-gray-200">
-              <details className="text-xs text-gray-500">
-                <summary className="cursor-pointer hover:text-gray-700 flex items-center gap-1">
-                  <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-                  </svg>
-                  Performance: {message.timing.total?.toFixed(1) || '0.0'}s total
-                </summary>
-                <div className="mt-2 space-y-1 pl-4">
-                  <div>Gemini Query: {message.timing.gemini_query?.toFixed(2) || '0.00'}s</div>
-                  <div>Metadata Fetch: {message.timing.metadata_fetch?.toFixed(2) || '0.00'}s</div>
-                  <div>DeepSeek Summary: {message.timing.deepseek_summary?.toFixed(2) || '0.00'}s</div>
-                </div>
-              </details>
             </div>
           )}
         </div>

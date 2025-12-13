@@ -4,7 +4,7 @@ import { useAuth } from '../contexts/AuthContext';
 import Header from '../components/Header';
 
 const Settings: React.FC = () => {
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
   const navigate = useNavigate();
 
   if (!user) return null;
@@ -25,18 +25,18 @@ const Settings: React.FC = () => {
             </svg>
             Back
           </button>
-          <h1 className="text-3xl font-bold mb-2">Settings</h1>
-          <p className="text-gray-600 text-sm">Manage your account profile</p>
+          <h1 className="text-3xl font-bold mb-2">Profile</h1>
+          <p className="text-gray-600 text-sm">Manage your account information</p>
         </div>
 
         {/* Profile Card */}
-        <div className="bg-white border border-gray-200 rounded-xl p-8">
+        <div className="bg-white border border-gray-200 rounded-xl p-6 sm:p-8">
           {/* Avatar */}
-          <div className="flex justify-center mb-8">
-            <div className="w-24 h-24 bg-gray-200 rounded-full flex items-center justify-center">
-              <svg className="w-12 h-12 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-              </svg>
+          <div className="flex justify-center mb-6 sm:mb-8">
+            <div className="w-20 h-20 sm:w-24 sm:h-24 bg-black rounded-full flex items-center justify-center border-2 border-gray-200">
+              <span className="text-2xl sm:text-3xl font-bold text-white">
+                {user.full_name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2)}
+              </span>
             </div>
           </div>
 
@@ -106,6 +106,24 @@ const Settings: React.FC = () => {
                 className="w-full px-4 py-3 bg-gray-50 border border-gray-300 rounded-lg text-gray-900"
               />
             </div>
+          </div>
+
+          {/* Logout Button */}
+          <div className="mt-8 pt-6 border-t border-gray-200">
+            <button
+              onClick={() => {
+                if (window.confirm('Are you sure you want to log out? You\'ll need to sign in again to access your conversations.')) {
+                  logout();
+                  navigate('/');
+                }
+              }}
+              className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-red-50 text-red-600 rounded-lg font-medium hover:bg-red-100 transition-colors active:scale-95 transition-transform"
+            >
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+              </svg>
+              Log Out
+            </button>
           </div>
         </div>
         </div>
