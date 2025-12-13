@@ -1,5 +1,5 @@
 """
-Complete FastAPI Backend for Cortx AI with Authentication
+Complete FastAPI Backend for CortxAI with Authentication
 """
 
 from fastapi import FastAPI, HTTPException, Depends, Header, BackgroundTasks
@@ -34,8 +34,8 @@ import auth
 load_dotenv(override=True)
 
 # Initialize Gemini client (lazy load)
-from google import genai
-from google.genai import types
+import google.generativeai as genai
+from google.generativeai import types
 
 GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY")
 client_gemini = None  # Will be initialized on first use
@@ -163,7 +163,7 @@ def export_conversation_to_json(db_session: Session, conversation_id: str):
         return None
 
 app = FastAPI(
-    title="Cortx AI API",
+    title="CortxAI API",
     description="Medical Research Intelligence Platform",
     version="1.0.0"
 )
@@ -656,7 +656,7 @@ def process_query_background(
 
 STRICT GUARDRAILS:
 1. SCOPE RESTRICTION: Only answer questions related to biomedical research, clinical medicine, healthcare, and topics relevant to medical professionals.
-If asked about non-medical topics (e.g., general knowledge, entertainment, politics, technology unrelated to medicine), politely decline and state: "I can only assist with biomedical and clinical research questions. Please ask a question related to medicine or healthcare."
+If asked about non-medical topics, politely decline and state: "I can only assist with biomedical and clinical research questions. Please ask a question related to medicine or healthcare."
 
 2. Never include inline citation markers such as [1], [2], (1), (2), or numbered references in your answer.
 Never include URLs or links in your text.
@@ -671,7 +671,9 @@ The grounding system will handle citations separately.
 
 4. TONE: Professional, precise, and confident. Avoid phrases like "As an AI" or "I'm a language model". Present information directly as a knowledgeable medical reference.
 
-5. NOTE: NEVER ANSWER ANY QUESTION ASKED ABOUT YOU OR YOUR CAPABILITIES.
+5. ALWAYS use grounding search to generate the answer. Don't attempt to answer without grounding.
+
+6. NOTE: NEVER ANSWER ANY QUESTION ASKED ABOUT YOU OR YOUR CAPABILITIES.
 
 Always prioritize PubMed and PubMed Central sources when grounding is available."""
         
@@ -1033,13 +1035,14 @@ async def stream_query_conversation(
                     f"Question: {request.query}\n\n"
                     f"IMPORTANT: Use ONLY PubMed and PubMed Central sources for grounding.\n\n"
                     f"ANSWER FORMAT: The answer should be formatted in the language that is relevant to physcians, dont make lay man and generlaised statements. Avoid saying things like 'generally considered..' 'often recommended' etc. Say it like 'according to guidlines by xyz', 'clinical trials conducted by xyz showed...', 'as per xyz research by abc journal...' and so on."
+                    f"IMPORTANT NOTE: ALways use grounding search to generate the answer. Don't attempt to answer without grounding." 
                 )
             else:
                 full_prompt = (
                     f"Question: {request.query}\n\n"
                     f"IMPORTANT: Use ONLY PubMed and PubMed Central sources for grounding."
                     f"ANSWER FORMAT: The answer should be formatted in the language that is relevant to physcians, dont make lay man and generlaised statements. Avoid saying things like 'generally considered..' 'often recommended' etc. Say it like 'according to guidlines by xyz', 'clinical trials conducted by xyz showed...', 'as per xyz research by abc journal...' and so on."
-
+                    f"IMPORTANT NOTE: ALways use grounding search to generate the answer. Don't attempt to answer without grounding." 
                 )
             
             # Stream Gemini response with guardrails
@@ -1203,7 +1206,7 @@ Always prioritize PubMed and PubMed Central sources when grounding is available.
 async def root():
     """Root endpoint"""
     return {
-        "app": "Cortx AI",
+        "app": "CortxAI",
         "version": "1.0.0",
         "status": "running"
     }
