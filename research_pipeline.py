@@ -761,7 +761,8 @@ YOUR_SITE_NAME = "Medical Research Colab"
 LOG_DIR = "research_logs"
 os.makedirs(LOG_DIR, exist_ok=True)
 
-client_gemini = genai.Client(api_key=GOOGLE_API_KEY)
+# Configure Gemini
+genai.configure(api_key=GOOGLE_API_KEY)
 
 """## File Handling Utilities"""
 
@@ -1090,10 +1091,10 @@ Always prioritize PubMed and PubMed Central sources when grounding is available.
         print(" -> Searching with Gemini...")
         gemini_start = time.time()
         try:
-            gemini_response = client_gemini.models.generate_content(
-                model="gemini-2.0-flash-exp",
+            model = genai.GenerativeModel("gemini-2.0-flash-exp")
+            gemini_response = model.generate_content(
                 contents=full_prompt,
-                config=config,
+                generation_config=config,
             )
             raw_response_text = sanitize_response(gemini_response.text)
             text_with_citations = add_citations(gemini_response)
