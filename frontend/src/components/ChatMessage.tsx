@@ -230,22 +230,25 @@ const ChatMessage: React.FC<ChatMessageProps> = ({ message }) => {
                   <div key={ref.id} className="text-sm bg-white p-3 rounded-lg border border-gray-200 hover:border-gray-300 transition-colors">
                     <div className="flex items-start gap-2">
                       <span className="text-gray-400 font-medium text-xs mt-0.5">[{index + 1}]</span>
-                      <div className="flex-1">
+                      <div className="flex-1 min-w-0">
                         {ref.doi ? (
                           <a
                             href={ref.doi}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="font-medium text-gray-900 hover:text-blue-600 hover:underline mb-1 block transition-colors"
+                            className="font-medium text-blue-600 hover:text-blue-800 underline mb-1 block transition-colors break-words"
                           >
                             {ref.title}
                           </a>
                         ) : (
-                          <p className="font-medium text-gray-900 mb-1">{ref.title}</p>
+                          <p className="font-medium text-gray-900 mb-1 break-words">{ref.title}</p>
                         )}
-                        <p className="text-gray-600 text-xs mb-1.5">{ref.authors}</p>
+                        <p className="text-gray-600 text-xs mb-1.5 break-words">{ref.authors}</p>
                         <div className="flex items-center flex-wrap gap-2 text-xs text-gray-500">
-                          <span className="font-medium">{ref.journal}</span>
+                          <span className="font-medium break-words">{ref.journal}</span>
+                          {ref.pub_date && (
+                            <span className="text-gray-500">({ref.pub_date})</span>
+                          )}
                           {ref.quartile && (
                             <span className="px-2 py-0.5 bg-blue-50 text-blue-700 rounded font-medium">
                               {ref.quartile}
