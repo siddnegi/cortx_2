@@ -177,6 +177,16 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# Health check endpoint
+@app.get("/health")
+async def health_check():
+    """Health check endpoint"""
+    return {
+        "status": "healthy",
+        "app": "CortxAI",
+        "version": "1.0.0"
+    }
+
 
 # =============================
 # PYDANTIC MODELS
