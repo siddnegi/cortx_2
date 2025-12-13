@@ -87,10 +87,14 @@ const Chat: React.FC = () => {
     const isNewMessage = messages.length > prevMessagesLengthRef.current;
     const lastMessage = messages[messages.length - 1];
     
-    // Only scroll if:
-    // 1. A new message was added (not just content update)
-    // 2. The last message is from the user (not assistant updates)
-    if (isNewMessage && lastMessage?.role === 'user') {
+    // Scroll when:
+    // 1. User sends a new message (so they see their question)
+    // 2. Loading animation starts (so they see the loader)
+    // DO NOT scroll when assistant content updates (preserves reading position)
+    const isUserMessage = lastMessage?.role === 'user';
+    const isLoadingMessage = lastMessage?.role === 'assistant' && lastMessage?.content === 'loading';
+    
+    if (isNewMessage && (isUserMessage || isLoadingMessage)) {
       messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
     }
     

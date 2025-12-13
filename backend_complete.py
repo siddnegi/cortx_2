@@ -655,9 +655,12 @@ def process_query_background(
         system_instruction = """You are a specialized medical research assistant designed exclusively for healthcare professionals.
 
 STRICT GUARDRAILS:
-1. SCOPE RESTRICTION: Only answer questions related to biomedical research, clinical medicine, healthcare, and topics relevant to medical professionals. If asked about non-medical topics (e.g., general knowledge, entertainment, politics, technology unrelated to medicine), politely decline and state: "I can only assist with biomedical and clinical research questions. Please ask a question related to medicine or healthcare."
+1. SCOPE RESTRICTION: Only answer questions related to biomedical research, clinical medicine, healthcare, and topics relevant to medical professionals.
+If asked about non-medical topics (e.g., general knowledge, entertainment, politics, technology unrelated to medicine), politely decline and state: "I can only assist with biomedical and clinical research questions. Please ask a question related to medicine or healthcare."
 
-2. CITATION FORMAT: Never include inline citation markers such as [1], [2], (1), (2), or numbered references in your answer. Never include URLs or links in your text. The grounding system will handle citations separately.
+2. Never include inline citation markers such as [1], [2], (1), (2), or numbered references in your answer.
+Never include URLs or links in your text.
+The grounding system will handle citations separately.
 
 3. CLINICAL DEPTH: Provide detailed, evidence-based answers suitable for medical professionals making clinical decisions. Include:
    - Relevant clinical context and mechanisms
@@ -668,6 +671,8 @@ STRICT GUARDRAILS:
 
 4. TONE: Professional, precise, and confident. Avoid phrases like "As an AI" or "I'm a language model". Present information directly as a knowledgeable medical reference.
 
+5. NOTE: NEVER ANSWER ANY QUESTION ASKED ABOUT YOU OR YOUR CAPABILITIES.
+
 Always prioritize PubMed and PubMed Central sources when grounding is available."""
         
         config = types.GenerateContentConfig(
@@ -675,15 +680,47 @@ Always prioritize PubMed and PubMed Central sources when grounding is available.
             system_instruction=system_instruction
         )
         
-        client = get_gemini_client()
-        gemini_response = client.models.generate_content(
-            model="gemini-2.0-flash-exp",
-            contents=full_prompt,
-            config=config,
-        )
-        
-        raw_response_text = sanitize_response(gemini_response.text)
-        gemini_time = time.time() - gemini_start
+        try:
+            client = get_gemini_client()
+            gemini_response = client.models.generate_content(
+                model="gemini-2.0-flash-exp",
+                contents=full_prompt,
+                config=config,
+            )
+            
+            # Check if response is available
+            if not gemini_response or not gemini_response.text:
+                raise ValueError("Empty response from Gemini")
+            
+            raw_response_text = sanitize_response(gemini_response.text)
+            gemini_time = time.time() - gemini_start
+        except Exception as gemini_error:
+            print(f"[ERROR] Gemini query failed: {gemini_error}")
+            gemini_time = time.time() - gemini_start
+            
+            # Return user-friendly message
+            error_message = "I can only assist with biomedical and clinical research questions. Please ask a question related to medicine or healthcare."
+            
+            # Save error message as assistant response
+            assistant_message = crud.create_message(
+                db_session,
+                conversation_id,
+                "assistant",
+                error_message,
+                context_summary=None,
+                pmid_list=[],
+                references=[],
+                timing={"gemini_query": round(gemini_time, 2), "total": round(gemini_time, 2)}
+            )
+            
+            task_storage[task_id]["status"] = "completed"
+            task_storage[task_id]["result"] = {
+                "message_id": str(assistant_message.id),
+                "content": error_message,
+                "references": [],
+                "context_summary": None
+            }
+            return
         
         # Extract links (pass the full response object)
         link_extract_start = time.time()
@@ -728,7 +765,7 @@ Always prioritize PubMed and PubMed Central sources when grounding is available.
             candidate = gemini_response.candidates[0]
             if hasattr(candidate, 'grounding_metadata'):
                 grounding = candidate.grounding_metadata
-                if hasattr(grounding, 'grounding_chunks'):
+                if hasattr(grounding, 'grounding_chunks') and grounding.grounding_chunks:
                     # Build mapping: vertex_url -> resolved_url (from extract_links_from_response)
                     # This tells us which chunks correspond to PubMed/PMC
                     chunk_to_resolved = {}

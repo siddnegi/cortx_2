@@ -720,10 +720,16 @@ def add_citations_with_doi_mapping(response, vertex_to_citation_map):
                             citation_links.append(f"[[{citation_num}]]({doi_url})")
                 
                 if citation_links:  # Only add if we have valid citations
-                    # Find the next word boundary after end_index to avoid inserting mid-word
-                    # Look for space, punctuation, or end of text
+                    # Find the end of the current sentence (after period, !, or ?)
+                    # Start from end_index and look forward for sentence boundary
                     insert_pos = end_index
-                    while insert_pos < len(text) and text[insert_pos].isalnum():
+                    
+                    # Move to next sentence boundary: look for . ! ? followed by space/newline/end
+                    while insert_pos < len(text):
+                        if text[insert_pos] in '.!?':
+                            # Found a sentence ending punctuation
+                            insert_pos += 1
+                            break
                         insert_pos += 1
                     
                     citation_string = "".join(citation_links)  # No comma, just [1][2]
