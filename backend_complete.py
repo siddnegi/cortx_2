@@ -616,8 +616,7 @@ def process_query_background(
         extract_pubmed_pmc_id,
         fetch_metadata,
         get_deepseek_summary,
-        sanitize_response,
-        resolve_urls_batch
+        sanitize_response
     )
     
     # Create new DB session for background task
@@ -697,61 +696,20 @@ Always prioritize PubMed and PubMed Central sources when grounding is available.
         grounding_links = loop.run_until_complete(extract_links_from_response(gemini_response))
         link_extract_time = time.time() - link_extract_start
         
-        # Build mapping: chunk_index -> (pub_id, clean_url)
-        # Only include chunks that resolve to PubMed/PMC
-        chunk_to_pubid = {}  # chunk_idx -> (pub_id, clean_url)
-        pmid_list = []  # Ordered list of unique PMIDs
-        
-        if gemini_response.candidates and gemini_response.candidates[0].grounding_metadata:
-            chunks = gemini_response.candidates[0].grounding_metadata.grounding_chunks
-            for idx, chunk in enumerate(chunks):
-                vertex_url = chunk.web.uri
-                # Resolve the Vertex URL to get actual PubMed/PMC URL
-                resolved_urls = loop.run_until_complete(resolve_urls_batch([vertex_url]))
-                if resolved_urls:
-                    resolved_url = resolved_urls[0]
-                    pub_id = extract_pubmed_pmc_id(resolved_url)
-                    if pub_id:  # Only include if it's a valid PubMed/PMC source
-                        # Generate clean PubMed/PMC URL
-                        if pub_id.startswith("PMC"):
-                            clean_url = f"https://pmc.ncbi.nlm.nih.gov/articles/{pub_id}/"
-                        else:
-                            pmid_num = pub_id.replace("PMID:", "")
-                            clean_url = f"https://pubmed.ncbi.nlm.nih.gov/{pmid_num}/"
-                        
-                        chunk_to_pubid[idx] = (pub_id, clean_url)
-                        
-                        # Add to pmid_list if not already present
-                        if pub_id not in pmid_list:
-                            pmid_list.append(pub_id)
-        
-        # Reorder pmid_list to match metadata fetch order: PMID first, then PMC
-        # This ensures citation numbers match the reference list order shown to users
-        pmid_only = [pid for pid in pmid_list if pid.startswith("PMID:")]
-        pmc_only = [pid for pid in pmid_list if pid.startswith("PMC")]
-        pmid_list_ordered = pmid_only + pmc_only  # Final order matching reference display
-        
-        # Now build chunk_to_ref_map: chunk_idx -> {position: int, url: str}
-        # Position corresponds to the ordered list (1-based)
-        chunk_to_ref_map = {}
-        for chunk_idx, (pub_id, clean_url) in chunk_to_pubid.items():
-            position = pmid_list_ordered.index(pub_id) + 1  # 1-based position in display order
-            chunk_to_ref_map[chunk_idx] = {
-                'position': position,
-                'url': clean_url
-            }
-        
-        # Add citations to the response - only PubMed/PMC, numbered by reference list position
-        from research_pipeline import add_citations
-        text_with_citations = add_citations(gemini_response, chunk_to_ref_map)
-        
-        # Use the ordered list for metadata fetching
-        pmid_list = pmid_list_ordered  # Replace with ordered version
+        # Extract PMIDs
+        pmid_list = []
+        for link in grounding_links:
+            pub_id = extract_pubmed_pmc_id(link)
+            if pub_id:
+                pmid_list.append(pub_id)
         
         # Fetch metadata - FIRST 3 references only
         metadata_start = time.time()
-        initial_batch = pmid_list[:3]
-        remaining_batch = pmid_list[3:]
+        pmid_only = [pid for pid in pmid_list if pid.startswith("PMID:")]
+        pmc_only = [pid for pid in pmid_list if pid.startswith("PMC")]
+        
+        initial_batch = pmid_only[:3] if pmid_only else pmid_list[:3]
+        remaining_batch = pmid_only[3:] + pmc_only if pmid_only else pmid_list[3:]
         
         initial_metadata = []
         if initial_batch:
@@ -761,9 +719,46 @@ Always prioritize PubMed and PubMed Central sources when grounding is available.
         
         initial_metadata_time = time.time() - metadata_start
         
+        # Build Vertex URL → (citation_num, DOI URL) mapping for first 3 references
+        # This ensures citation numbers align with our filtered PubMed/PMC references
+        from research_pipeline import get_reference_url, add_citations_with_doi_mapping
+        vertex_to_citation = {}  # vertex_url -> (citation_num, doi_url)
+        
+        if hasattr(gemini_response, 'candidates') and gemini_response.candidates:
+            candidate = gemini_response.candidates[0]
+            if hasattr(candidate, 'grounding_metadata'):
+                grounding = candidate.grounding_metadata
+                if hasattr(grounding, 'grounding_chunks'):
+                    # Build mapping: vertex_url -> resolved_url (from extract_links_from_response)
+                    # This tells us which chunks correspond to PubMed/PMC
+                    chunk_to_resolved = {}
+                    for i, chunk in enumerate(grounding.grounding_chunks):
+                        if i < len(grounding_links):
+                            chunk_to_resolved[chunk.web.uri] = grounding_links[i]
+                    
+                    # Now map only PubMed/PMC chunks to citation numbers (1-indexed)
+                    citation_num = 1
+                    for metadata in initial_metadata:
+                        # Find which chunk corresponds to this metadata
+                        for chunk in grounding.grounding_chunks:
+                            vertex_url = chunk.web.uri
+                            resolved_url = chunk_to_resolved.get(vertex_url, '')
+                            
+                            # Check if this chunk's resolved URL matches this metadata's PMID
+                            ref_id = metadata.get('id', '')
+                            if ref_id in resolved_url or resolved_url.endswith(f"/{ref_id}/"):
+                                doi_url = get_reference_url(metadata)
+                                if doi_url:
+                                    vertex_to_citation[vertex_url] = (citation_num, doi_url)
+                                    citation_num += 1
+                                break
+        
+        # Add citations using proper numbering and DOI mapping
+        text_with_citations = add_citations_with_doi_mapping(gemini_response, vertex_to_citation)
+        
         # Save assistant message WITHOUT context_summary (will be updated in background)
         # This allows us to return result to user faster
-        # Store both raw text and text_with_citations (citations added)
+        # Store text with DOI citations (not Vertex URLs)
         assistant_message = crud.create_message(
             db_session,
             conversation_id,
@@ -813,12 +808,49 @@ Always prioritize PubMed and PubMed Central sources when grounding is available.
             
             # Update message with all references
             all_metadata = initial_metadata + remaining_metadata
+            
+            # Rebuild complete Vertex → (citation_num, DOI URL) mapping with all metadata
+            complete_vertex_to_citation = {}
+            if hasattr(gemini_response, 'candidates') and gemini_response.candidates:
+                candidate = gemini_response.candidates[0]
+                if hasattr(candidate, 'grounding_metadata'):
+                    grounding = candidate.grounding_metadata
+                    if hasattr(grounding, 'grounding_chunks'):
+                        # Build chunk -> resolved URL mapping
+                        chunk_to_resolved = {}
+                        for i, chunk in enumerate(grounding.grounding_chunks):
+                            if i < len(grounding_links):
+                                chunk_to_resolved[chunk.web.uri] = grounding_links[i]
+                        
+                        # Map chunks to citation numbers based on metadata
+                        citation_num = 1
+                        for metadata in all_metadata:
+                            for chunk in grounding.grounding_chunks:
+                                vertex_url = chunk.web.uri
+                                resolved_url = chunk_to_resolved.get(vertex_url, '')
+                                
+                                ref_id = metadata.get('id', '')
+                                if ref_id in resolved_url or resolved_url.endswith(f"/{ref_id}/"):
+                                    doi_url = get_reference_url(all_metadata[citation_num - 1])
+                                    if doi_url:
+                                        complete_vertex_to_citation[vertex_url] = (citation_num, doi_url)
+                                        citation_num += 1
+                                    break
+            
+            # Regenerate citations with complete mapping
+            complete_text_with_citations = add_citations_with_doi_mapping(
+                gemini_response,
+                complete_vertex_to_citation
+            )
+            
+            # Update message content and references
+            assistant_message.content = complete_text_with_citations
             assistant_message.references = all_metadata
             db_session.commit()
             
             # Update task storage with complete references
             task_storage[task_id]["result"]["references"] = all_metadata
-            print(f"[INFO] Updated message with {len(all_metadata)} total references")
+            print(f"[INFO] Updated message with {len(all_metadata)} total references and complete citations")
             
             # Auto-export conversation to JSON AFTER all references are fetched
             try:

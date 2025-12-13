@@ -620,19 +620,7 @@ async def fetch_metadata(id_list):
 
 """## Add citations"""
 
-def add_citations(response, chunk_to_ref_map=None):
-    """
-    Add inline citations to response text using reference list positions.
-    
-    Args:
-        response: Gemini response object with grounding metadata
-        chunk_to_ref_map: Dict mapping chunk_index -> reference_position (1-based)
-                         Only chunks with valid PubMed/PMC IDs are included
-                         If None or chunk not in map, citation is skipped
-    
-    Returns:
-        Text with inline citations in format [1](url)[2](url) matching reference list
-    """
+def add_citations(response):
     text = response.text
     supports = response.candidates[0].grounding_metadata.grounding_supports
     chunks = response.candidates[0].grounding_metadata.grounding_chunks
@@ -643,23 +631,110 @@ def add_citations(response, chunk_to_ref_map=None):
     for support in sorted_supports:
         end_index = support.segment.end_index
         if support.grounding_chunk_indices:
-            # Create citation string like [1](url)[2](url)
+            # Create citation string like [1](link1)[2](link2)
             citation_links = []
-            for chunk_idx in support.grounding_chunk_indices:
-                # Only add citation if this chunk maps to a valid PubMed/PMC reference
-                if chunk_to_ref_map and chunk_idx in chunk_to_ref_map:
-                    ref_data = chunk_to_ref_map[chunk_idx]
-                    ref_position = ref_data['position']
-                    ref_url = ref_data['url']
-                    citation_links.append(f"[{ref_position}]({ref_url})")
-            
-            # Only insert if we have valid citations
-            if citation_links:
-                # Join without spaces for cleaner rendering: [1](url)[2](url)
-                citation_string = "".join(citation_links)
-                text = text[:end_index] + citation_string + text[end_index:]
+            for i in support.grounding_chunk_indices:
+                if i < len(chunks):
+                    uri = chunks[i].web.uri
+                    citation_links.append(f"[{i + 1}]({uri})")
+
+            citation_string = ", ".join(citation_links)
+            text = text[:end_index] + citation_string + text[end_index:]
 
     return text
+
+
+def get_reference_url(metadata):
+    """
+    Get best URL for reference citation.
+    Priority: DOI > PubMed > PMC
+    
+    Args:
+        metadata: Dict with 'doi', 'id' fields
+    
+    Returns:
+        str: URL for citation link
+    """
+    # Priority 1: DOI (most reliable, permanent)
+    doi = metadata.get('doi', '')
+    if doi:
+        # Ensure it's a full URL
+        if not doi.startswith('http'):
+            return f"https://doi.org/{doi}"
+        return doi
+    
+    # Priority 2: Direct PubMed/PMC link
+    ref_id = metadata.get('id', '')
+    if ref_id.startswith('PMC'):
+        return f"https://pmc.ncbi.nlm.nih.gov/articles/{ref_id}/"
+    else:
+        # Remove PMID: prefix if present
+        pmid = ref_id.replace('PMID:', '').replace('PMID ', '').strip()
+        if pmid:
+            return f"https://pubmed.ncbi.nlm.nih.gov/{pmid}/"
+    
+    return None
+
+
+def add_citations_with_doi_mapping(response, vertex_to_citation_map):
+    """
+    Add citations using proper citation numbers and DOI URLs.
+    
+    Args:
+        response: Gemini response object with grounding metadata
+        vertex_to_citation_map: Dict mapping Vertex URLs to (citation_num, doi_url) tuples
+    
+    Returns:
+        str: Text with inline [N] citations that link to DOI/PubMed URLs
+    """
+    try:
+        text = response.text
+        
+        if not hasattr(response, 'candidates') or not response.candidates:
+            return text
+        
+        candidate = response.candidates[0]
+        if not hasattr(candidate, 'grounding_metadata'):
+            return text
+        
+        supports = candidate.grounding_metadata.grounding_supports
+        chunks = candidate.grounding_metadata.grounding_chunks
+        
+        # Sort supports by end_index in descending order to avoid shifting issues
+        sorted_supports = sorted(supports, key=lambda s: s.segment.end_index, reverse=True)
+        
+        for support in sorted_supports:
+            end_index = support.segment.end_index
+            if support.grounding_chunk_indices:
+                # Create citation string with proper numbering and URLs
+                citation_links = []
+                for chunk_idx in support.grounding_chunk_indices:
+                    if chunk_idx < len(chunks):
+                        vertex_url = chunks[chunk_idx].web.uri
+                        
+                        # Get citation info from mapping (citation_num, doi_url)
+                        if vertex_url in vertex_to_citation_map:
+                            citation_num, doi_url = vertex_to_citation_map[vertex_url]
+                            # Format: [[N]](url) to show brackets in rendered markdown
+                            citation_links.append(f"[[{citation_num}]]({doi_url})")
+                
+                if citation_links:  # Only add if we have valid citations
+                    # Find the next word boundary after end_index to avoid inserting mid-word
+                    # Look for space, punctuation, or end of text
+                    insert_pos = end_index
+                    while insert_pos < len(text) and text[insert_pos].isalnum():
+                        insert_pos += 1
+                    
+                    citation_string = "".join(citation_links)  # No comma, just [1][2]
+                    text = text[:insert_pos] + citation_string + text[insert_pos:]
+        
+        return text
+        
+    except Exception as e:
+        print(f"[WARNING] Failed to add citations with DOI mapping: {e}")
+        import traceback
+        traceback.print_exc()
+        return response.text
 
 """## Configuration"""
 
