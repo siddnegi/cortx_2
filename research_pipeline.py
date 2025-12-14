@@ -639,7 +639,35 @@ def add_citations(response):
                     citation_links.append(f"[{i + 1}]({uri})")
 
             citation_string = ", ".join(citation_links)
-            text = text[:end_index] + citation_string + text[end_index:]
+            
+            # Find safe insertion point: move forward to avoid breaking numbers/words
+            safe_index = end_index
+            text_len = len(text)
+            
+            # If we're in the middle of a word, number, or decimal, move to the next safe spot
+            while safe_index < text_len:
+                char = text[safe_index] if safe_index < text_len else ''
+                prev_char = text[safe_index - 1] if safe_index > 0 else ''
+                
+                # Check if we're in the middle of a number (including decimals like 47.7%)
+                if char.isdigit() or char in '.,%':
+                    safe_index += 1
+                    continue
+                    
+                # Check if we're in the middle of a word
+                if char.isalnum():
+                    safe_index += 1
+                    continue
+                
+                # Check if previous char is a decimal point followed by digits
+                if prev_char in '.,' and char.isdigit():
+                    safe_index += 1
+                    continue
+                    
+                # Safe position found (space, punctuation, end of text)
+                break
+            
+            text = text[:safe_index] + citation_string + text[safe_index:]
 
     return text
 
