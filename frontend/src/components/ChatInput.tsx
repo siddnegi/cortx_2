@@ -38,6 +38,9 @@ const ChatInput: React.FC<ChatInputProps> = ({ onSend, disabled = false }) => {
             style={{
               minHeight: '48px',
               maxHeight: '200px',
+              WebkitAppearance: 'none',
+              MozAppearance: 'none',
+              appearance: 'none',
             }}
             onInput={(e) => {
               const target = e.target as HTMLTextAreaElement;
@@ -48,7 +51,11 @@ const ChatInput: React.FC<ChatInputProps> = ({ onSend, disabled = false }) => {
           <button
             type="submit"
             disabled={disabled || !input.trim()}
-            className="px-3 sm:px-4 py-2.5 sm:py-3 bg-gray-100 hover:bg-gray-200 active:scale-95 text-gray-700 rounded-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 min-h-[48px]"
+            className="px-3 sm:px-4 py-2.5 sm:py-3 bg-gray-100 hover:bg-gray-200 active:scale-95 text-gray-700 rounded-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 min-h-[48px] min-w-[48px]"
+            style={{
+              WebkitTapHighlightColor: 'transparent',
+              touchAction: 'manipulation',
+            }}
           >
             {disabled ? (
               <svg className="animate-spin h-5 w-5" fill="none" viewBox="0 0 24 24">

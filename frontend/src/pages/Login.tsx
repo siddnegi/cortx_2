@@ -117,7 +117,12 @@ const Login: React.FC = () => {
                     onChange={(e) => setEmail(e.target.value)}
                     className="w-full pl-12 pr-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-black focus:border-transparent"
                     placeholder="doctor@example.com"
+                    autoComplete="email"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck="false"
                     required
+                    style={{ WebkitAppearance: 'none', MozAppearance: 'none', appearance: 'none' }}
                   />
                 </div>
               </div>
@@ -126,6 +131,7 @@ const Login: React.FC = () => {
                 type="submit"
                 disabled={loading}
                 className="btn-primary w-full text-sm sm:text-base py-3 sm:py-3.5 mb-6 active:scale-95 transition-transform"
+                style={{ WebkitTapHighlightColor: 'transparent', touchAction: 'manipulation' }}
               >
                 {loading ? 'Sending...' : 'Send OTP'}
               </button>
@@ -160,12 +166,19 @@ const Login: React.FC = () => {
                   <input
                     id="otp"
                     type="text"
+                    inputMode="numeric"
+                    pattern="[0-9]*"
                     value={otp}
                     onChange={(e) => setOtp(e.target.value)}
                     className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-black focus:border-transparent text-center text-2xl tracking-widest"
                     placeholder="000000"
                     maxLength={6}
+                    autoComplete="one-time-code"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck="false"
                     required
+                    style={{ WebkitAppearance: 'none', MozAppearance: 'none', appearance: 'none' }}
                   />
                 </div>
 
@@ -173,6 +186,7 @@ const Login: React.FC = () => {
                   type="submit"
                   disabled={loading}
                   className="btn-primary w-full text-base py-3"
+                  style={{ WebkitTapHighlightColor: 'transparent', touchAction: 'manipulation' }}
                 >
                   {loading ? 'Verifying...' : 'Verify & Sign In'}
                 </button>
@@ -183,6 +197,7 @@ const Login: React.FC = () => {
                       onClick={handleResendOtp}
                       disabled={loading}
                       className="text-sm text-black font-medium hover:underline disabled:opacity-50"
+                      style={{ WebkitTapHighlightColor: 'transparent', touchAction: 'manipulation' }}
                     >
                       Resend OTP
                     </button>

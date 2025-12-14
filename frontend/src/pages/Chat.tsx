@@ -410,7 +410,7 @@ const Chat: React.FC = () => {
   return (
     <>
       <Header />
-      <div className="flex h-screen bg-gray-50 pt-14 sm:pt-16 overflow-x-hidden max-w-full">
+      <div className="flex h-screen bg-gray-50 pt-14 sm:pt-16 overflow-x-hidden max-w-full" style={{ height: '100dvh' }}>
         {/* Sidebar */}
         <Sidebar
           conversations={conversations}

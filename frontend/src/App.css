@@ -65,7 +65,7 @@
   line-height: 1.4;
 }
 
-/* Mobile Optimizations */
+/* Mobile Optimizations - Standardized for all devices */
 @media (max-width: 768px) {
   .citation-tooltip {
     pointer-events: auto;
@@ -73,12 +73,13 @@
     font-size: 0.875rem;
   }
   
-  /* Better touch targets */
+  /* Better touch targets - Apple HIG compliant (44x44) */
   button, a, input, textarea, select {
     min-height: 44px;
+    min-width: 44px;
   }
   
-  /* Prevent text zoom on input focus */
+  /* Prevent text zoom on input focus (Safari) */
   input, textarea, select {
     font-size: 16px !important;
   }
@@ -91,6 +92,47 @@
   /* Better tap highlight */
   * {
     -webkit-tap-highlight-color: rgba(0, 0, 0, 0.1);
+    -webkit-touch-callout: none;
+  }
+  
+  /* Prevent iOS Safari zoom on double tap */
+  button, a {
+    touch-action: manipulation;
+  }
+}
+
+/* Tablet optimizations */
+@media (min-width: 769px) and (max-width: 1024px) {
+  .citation-tooltip {
+    max-width: 280px;
+  }
+  
+  /* Better touch targets for tablets */
+  button, a {
+    min-height: 40px;
+    touch-action: manipulation;
+  }
+}
+
+/* Safari-specific optimizations */
+@media not all and (min-resolution:.001dpcm) {
+  @supports (-webkit-appearance:none) {
+    /* Fix Safari flex bugs */
+    .flex {
+      -webkit-box-flex: 1;
+    }
+    
+    /* Fix Safari button rendering */
+    button {
+      -webkit-appearance: none;
+      appearance: none;
+    }
+    
+    /* Fix Safari input rendering */
+    input, textarea, select {
+      -webkit-appearance: none;
+      appearance: none;
+    }
   }
 }
 

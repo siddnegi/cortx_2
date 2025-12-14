@@ -169,12 +169,19 @@ const Signup: React.FC = () => {
                 <input
                   id="otp"
                   type="text"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
                   value={otp}
                   onChange={(e) => setOtp(e.target.value)}
-                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent"
-                  placeholder="Enter 6-digit code"
+                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent text-center text-2xl tracking-widest"
+                  placeholder="000000"
                   required
                   maxLength={6}
+                  autoComplete="one-time-code"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck="false"
+                  style={{ WebkitAppearance: 'none', MozAppearance: 'none', appearance: 'none' }}
                 />
               </div>
 
@@ -182,6 +189,7 @@ const Signup: React.FC = () => {
                 type="submit"
                 disabled={loading || otp.length !== 6}
                 className="w-full bg-black text-white py-3 rounded-lg font-medium hover:bg-gray-800 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                style={{ WebkitTapHighlightColor: 'transparent', touchAction: 'manipulation' }}
               >
                 {loading ? 'Verifying...' : 'Verify & Continue'}
               </button>
@@ -209,7 +217,10 @@ const Signup: React.FC = () => {
                   value={formData.first_name}
                   onChange={handleChange}
                   className="input-field"
+                  autoComplete="given-name"
+                  autoCapitalize="words"
                   required
+                  style={{ WebkitAppearance: 'none', MozAppearance: 'none', appearance: 'none' }}
                 />
               </div>
               <div>
@@ -223,7 +234,10 @@ const Signup: React.FC = () => {
                   value={formData.last_name}
                   onChange={handleChange}
                   className="input-field"
+                  autoComplete="family-name"
+                  autoCapitalize="words"
                   required
+                  style={{ WebkitAppearance: 'none', MozAppearance: 'none', appearance: 'none' }}
                 />
               </div>
             </div>
@@ -239,7 +253,12 @@ const Signup: React.FC = () => {
                 value={formData.email}
                 onChange={handleChange}
                 className="input-field"
+                autoComplete="email"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck="false"
                 required
+                style={{ WebkitAppearance: 'none', MozAppearance: 'none', appearance: 'none' }}
               />
             </div>
 
@@ -255,7 +274,10 @@ const Signup: React.FC = () => {
                 onChange={handleChange}
                 className="input-field"
                 placeholder="e.g. NMC12345"
+                autoComplete="off"
+                autoCapitalize="characters"
                 required
+                style={{ WebkitAppearance: 'none', MozAppearance: 'none', appearance: 'none' }}
               />
             </div>
 
@@ -270,6 +292,7 @@ const Signup: React.FC = () => {
                 onChange={handleChange}
                 className="input-field"
                 required={!showCustomInput}
+                style={{ WebkitAppearance: 'none', MozAppearance: 'none', appearance: 'none' }}
               >
                 <option value="">Select your specialty</option>
                 {specialties.map((spec) => (
@@ -286,7 +309,10 @@ const Signup: React.FC = () => {
                   onChange={(e) => setCustomSpecialty(e.target.value)}
                   className="input-field mt-2"
                   placeholder="Enter your specialty"
+                  autoComplete="off"
+                  autoCapitalize="words"
                   required
+                  style={{ WebkitAppearance: 'none', MozAppearance: 'none', appearance: 'none' }}
                 />
               )}
             </div>
@@ -295,6 +321,7 @@ const Signup: React.FC = () => {
               type="submit"
               disabled={loading}
               className="btn-primary w-full text-base py-3"
+              style={{ WebkitTapHighlightColor: 'transparent', touchAction: 'manipulation' }}
             >
               {loading ? 'Registering...' : 'Register'}
             </button>

@@ -1,20 +1,45 @@
 @import "tailwindcss";
 
+/* Reset and base styles for cross-browser compatibility */
+*, *::before, *::after {
+  box-sizing: border-box;
+  -webkit-box-sizing: border-box;
+  -moz-box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  -ms-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  overflow-x: hidden;
+  width: 100%;
+  position: relative;
+}
+
 body {
-  font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Helvetica Neue', 'Arial', sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   background-color: white;
   color: rgb(17, 24, 39);
   margin: 0;
+  padding: 0;
   min-height: 100vh;
+  min-height: -webkit-fill-available;
   overflow-x: hidden;
-  max-width: 100vw;
+  width: 100%;
+  position: relative;
+  /* Prevent rubber-band scrolling on iOS Safari */
+  overscroll-behavior-y: none;
+  -webkit-overflow-scrolling: touch;
 }
 
 #root {
   overflow-x: hidden;
-  max-width: 100vw;
+  width: 100%;
+  min-height: 100vh;
+  min-height: -webkit-fill-available;
+  position: relative;
 }
 
 .btn-primary {
@@ -39,6 +64,10 @@ body {
   overflow-wrap: break-word;
   word-wrap: break-word;
   word-break: break-word;
+  hyphens: auto;
+  -webkit-hyphens: auto;
+  -moz-hyphens: auto;
+  -ms-hyphens: auto;
 }
 
 .message-user {
@@ -47,4 +76,22 @@ body {
 
 .message-assistant {
   @apply bg-gray-50 border border-gray-100;
+}
+
+/* Safari-specific fixes */
+@supports (-webkit-touch-callout: none) {
+  /* iOS Safari viewport height fix */
+  body {
+    min-height: -webkit-fill-available;
+  }
+  
+  /* Fix for Safari flex container issues */
+  .flex {
+    -webkit-box-flex: 1;
+  }
+  
+  /* Better scrolling on iOS */
+  .overflow-y-auto {
+    -webkit-overflow-scrolling: touch;
+  }
 }
