@@ -44,6 +44,7 @@ export interface Reference {
   journal_type?: string;
   doi?: string;
   date_of_publishing?: string;
+  pub_date?: string;
 }
 
 export interface Message {
