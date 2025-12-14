@@ -158,29 +158,32 @@ const ChatMessage: React.FC<ChatMessageProps> = ({ message }) => {
                             target="_blank"
                             rel="noopener noreferrer"
                             onClick={(e) => {
-                              // On mobile, show tooltip on first click, navigate on second click
+                              // On mobile, toggle tooltip on click (single click shows journal, prevents navigation)
                               if (window.innerWidth < 768) {
-                                if (activeCitationTooltip === citationNum) {
-                                  setActiveCitationTooltip(null);
-                                  // Let the link navigate
-                                } else {
-                                  e.preventDefault();
-                                  setActiveCitationTooltip(citationNum);
-                                }
+                                e.preventDefault();
+                                setActiveCitationTooltip(prev => prev === citationNum ? null : citationNum);
                               }
                             }}
                           >
                             {children}
                           </a>
-                          {/* Tooltip - show on hover (desktop) or click (mobile) */}
-                          <div className={`citation-tooltip absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-3 py-2 bg-gray-900 text-white text-xs rounded-lg whitespace-nowrap pointer-events-none z-50 ${
+                          {/* Tooltip - show on hover (desktop) or click (mobile), constrained to viewport */}
+                          <div className={`citation-tooltip fixed left-1/2 transform -translate-x-1/2 px-3 py-2 bg-gray-900 text-white text-xs rounded-lg max-w-[90vw] break-words pointer-events-none z-[9999] shadow-xl ${
                             activeCitationTooltip === citationNum 
-                              ? 'opacity-100 visible' 
-                              : 'opacity-0 invisible group-hover:opacity-100 group-hover:visible'
-                          } transition-all duration-200`}>
-                            {journalName}
-                            {/* Arrow */}
-                            <div className="absolute top-full left-1/2 transform -translate-x-1/2 border-4 border-transparent border-t-gray-900"></div>
+                              ? 'opacity-100 visible top-[20%]' 
+                              : 'opacity-0 invisible group-hover:opacity-100 group-hover:visible group-hover:bottom-full group-hover:mb-2'
+                          } transition-all duration-200`}
+                          style={{
+                            // Center horizontally and prevent overflow
+                            maxWidth: 'calc(100vw - 32px)',
+                            left: '50%',
+                            ...(activeCitationTooltip === citationNum ? { top: '20%' } : {})
+                          }}>
+                            <div className="text-center">{journalName}</div>
+                            {/* Arrow for hover state only */}
+                            {activeCitationTooltip !== citationNum && (
+                              <div className="absolute top-full left-1/2 transform -translate-x-1/2 border-4 border-transparent border-t-gray-900"></div>
+                            )}
                           </div>
                         </span>
                       );

@@ -410,7 +410,7 @@ const Chat: React.FC = () => {
   return (
     <>
       <Header />
-      <div className="flex h-screen bg-gray-50 pt-14 sm:pt-16">
+      <div className="flex h-screen bg-gray-50 pt-14 sm:pt-16 overflow-x-hidden max-w-full">
         {/* Sidebar */}
         <Sidebar
           conversations={conversations}
@@ -425,7 +425,7 @@ const Chat: React.FC = () => {
         />
 
         {/* Main Chat Area */}
-        <div className="flex-1 flex flex-col relative">
+        <div className="flex-1 flex flex-col relative overflow-x-hidden max-w-full min-w-0">
           {/* Mobile Menu Button - Only show when sidebar is closed */}
           {!sidebarOpen && (
             <button
@@ -440,8 +440,8 @@ const Chat: React.FC = () => {
           )}
 
         {/* Messages */}
-        <div className="flex-1 overflow-y-auto px-3 sm:px-4 py-4 sm:py-6 pt-20 lg:pt-4">
-          <div className="max-w-4xl mx-auto space-y-4 sm:space-y-6">
+        <div className="flex-1 overflow-y-auto overflow-x-hidden px-3 sm:px-4 py-4 sm:py-6 pt-20 lg:pt-4">
+          <div className="max-w-4xl mx-auto space-y-4 sm:space-y-6 w-full">
             {messages.length === 0 ? (
               <div className="flex flex-col items-center justify-center h-full min-h-[60vh] px-4 text-center">
                 <h1 className="text-3xl sm:text-4xl font-bold text-gray-900 mb-3 animate-fade-in">CortxAI</h1>
