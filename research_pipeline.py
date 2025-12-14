@@ -748,19 +748,21 @@ def add_citations_with_doi_mapping(response, vertex_to_citation_map):
                             citation_links.append(f"[[{citation_num}]]({doi_url})")
                 
                 if citation_links:  # Only add if we have valid citations
-                    # Find the end of the current sentence (after period, !, or ?)
-                    # Start from end_index and look forward for sentence boundary
+                    # Find the end of the current paragraph (before next newline)
+                    # This places citations at the end of paragraphs/bullet points
                     insert_pos = end_index
                     
-                    # Move to next sentence boundary: look for . ! ? followed by space/newline/end
-                    while insert_pos < len(text):
-                        if text[insert_pos] in '.!?':
-                            # Found a sentence ending punctuation
-                            insert_pos += 1
-                            break
-                        insert_pos += 1
+                    # Search for the next newline character
+                    newline_pos = text.find('\n', insert_pos)
                     
-                    citation_string = "".join(citation_links)  # No comma, just [1][2]
+                    if newline_pos != -1:
+                        # Found newline - insert right before it
+                        insert_pos = newline_pos
+                    else:
+                        # No newline found - insert at end of text
+                        insert_pos = len(text)
+                    
+                    citation_string = "".join(citation_links)  # No comma, just [[1]][[2]]
                     text = text[:insert_pos] + citation_string + text[insert_pos:]
         
         return text
