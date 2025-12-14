@@ -928,10 +928,21 @@ def sanitize_response(text: str) -> str:
         s = re.sub(pattern, "", s)
     
     # Remove citation markers (inline numbered citations)
-    s = re.sub(r"\[\d+(?:\s*,\s*\d+)*\]", "", s)  # [1], [1, 2], [1, 2, 3]
-    s = re.sub(r"\[\d+\s*-\s*\d+\]", "", s)  # [1-3], [4-6]
-    s = re.sub(r"\(\d+(?:\s*,\s*\d+)*\)", "", s)  # (1), (1, 2), (1, 2, 3)
-    s = re.sub(r"\(\d+\s*-\s*\d+\)", "", s)  # (1-3), (4-6)
+    # Context-aware patterns to avoid breaking decimals (0.1) and abbreviations (e.g.)
+    
+    # Pattern 1: [1], [1, 2], [1, 2, 3] - but NOT if between digits (like 0.[1])
+    # Negative lookbehind: not preceded by digit+period, not followed by digit
+    s = re.sub(r'(?<!\d\.)\[\d+(?:\s*,\s*\d+)*\](?!\d)', '', s)
+    
+    # Pattern 2: [1-3], [4-6] - with same context awareness
+    s = re.sub(r'(?<!\d\.)\[\d+\s*-\s*\d+\](?!\d)', '', s)
+    
+    # Pattern 3: (1), (1, 2), (1, 2, 3) - but NOT in abbreviations like e.(1)g.
+    # Negative lookbehind: not preceded by letter+period or digit+period
+    s = re.sub(r'(?<![a-zA-Z]\.)(?<!\d\.)\(\d+(?:\s*,\s*\d+)*\)(?!\d)', '', s)
+    
+    # Pattern 4: (1-3), (4-6) - with same context awareness
+    s = re.sub(r'(?<![a-zA-Z]\.)(?<!\d\.)\(\d+\s*-\s*\d+\)(?!\d)', '', s)
     
     # Remove stray superscript numbers (citation artifacts)
     s = re.sub(r"\^\d+", "", s)  # ^1, ^2, ^3
