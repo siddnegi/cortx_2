@@ -293,15 +293,15 @@ const ChatMessage: React.FC<ChatMessageProps> = ({ message }) => {
                         {/* Authors */}
                         <p className="text-gray-600 text-xs break-words leading-relaxed">{ref.authors}</p>
                         
-                        {/* Date of Publication */}
-                        {ref.pub_date && (
-                          <p className="text-gray-500 text-xs">
-                            <span className="font-medium">Published:</span> {ref.pub_date}
-                          </p>
-                        )}
-                        
                         {/* Journal Name */}
                         <p className="text-gray-700 text-xs font-medium break-words">{ref.journal}</p>
+                        
+                        {/* Date of Publication - below journal name */}
+                        {(ref.date_of_publishing || ref.pub_date) && (
+                          <p className="text-gray-500 text-xs">
+                            {ref.date_of_publishing || ref.pub_date}
+                          </p>
+                        )}
                         
                         {/* Quartile, H-index, Citations */}
                         <div className="flex items-center flex-wrap gap-2 text-xs">
