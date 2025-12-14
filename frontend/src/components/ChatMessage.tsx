@@ -95,7 +95,7 @@ const ChatMessage: React.FC<ChatMessageProps> = ({ message }) => {
       {/* Global Tooltip - only one at a time */}
       {activeCitationTooltip !== null && tooltipPosition && (
         <div 
-          className="fixed z-[9999] px-3 py-2 bg-gray-900 text-white text-xs rounded-lg max-w-[80vw] break-words text-center shadow-xl pointer-events-none"
+          className="absolute z-[9999] px-3 py-2 bg-gray-900 text-white text-xs rounded-lg max-w-[80vw] break-words text-center shadow-xl pointer-events-none"
           style={{
             top: `${tooltipPosition.top}px`,
             left: `${Math.max(16, Math.min(tooltipPosition.left, window.innerWidth - 16))}px`,
@@ -113,7 +113,7 @@ const ChatMessage: React.FC<ChatMessageProps> = ({ message }) => {
         </div>
       )}
       
-      <div className={`flex ${isUser ? 'justify-end' : 'justify-start'}`}>
+      <div className={`flex ${isUser ? 'justify-end' : 'justify-start'} relative`}>
         <div className={`${isUser ? 'max-w-[85%] sm:max-w-[75%]' : 'w-full max-w-full'}`}>
           {/* Message Bubble */}
         <div className={`message-bubble ${isUser ? 'message-user' : 'message-assistant'} text-sm sm:text-base`}>

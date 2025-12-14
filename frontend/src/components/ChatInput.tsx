@@ -15,6 +15,10 @@ const ChatInput: React.FC<ChatInputProps> = ({ onSend, disabled = false, sidebar
     if (input.trim() && !disabled) {
       onSend(input.trim());
       setInput('');
+      // Reset textarea height after submission
+      if (textareaRef.current) {
+        textareaRef.current.style.height = 'auto';
+      }
     }
   };
 
