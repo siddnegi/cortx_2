@@ -102,7 +102,12 @@ const ChatMessage: React.FC<ChatMessageProps> = ({ message }) => {
             transform: tooltipPosition.left < 100 ? 'translate(0, 0)' : 'translate(-50%, 0)'
           }}
         >
-          {tooltipJournal}
+          <div className="flex items-center justify-center gap-1.5">
+            <span>{tooltipJournal}</span>
+            <svg className="w-3.5 h-3.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+            </svg>
+          </div>
           {/* Arrow pointing down */}
           <div className="absolute top-full left-1/2 transform -translate-x-1/2 border-4 border-transparent border-t-gray-900"></div>
         </div>
@@ -190,24 +195,27 @@ const ChatMessage: React.FC<ChatMessageProps> = ({ message }) => {
                           target="_blank"
                           rel="noopener noreferrer"
                           onClick={(e) => {
-                            // On mobile, show tooltip on click (single click shows journal, prevents navigation)
+                            // On mobile: first click shows tooltip, second click (when tooltip visible) navigates
                             if (window.innerWidth < 768) {
+                              // If tooltip is already showing for this citation, let it navigate
+                              if (activeCitationTooltip === citationNum) {
+                                // Let the link navigate normally
+                                setActiveCitationTooltip(null);
+                                setTooltipPosition(null);
+                                return;
+                              }
+                              
+                              // First click: show tooltip, prevent navigation
                               e.preventDefault();
                               e.stopPropagation();
                               
-                              // Toggle: if same citation clicked, close; otherwise show new one
-                              if (activeCitationTooltip === citationNum) {
-                                setActiveCitationTooltip(null);
-                                setTooltipPosition(null);
-                              } else {
-                                const rect = e.currentTarget.getBoundingClientRect();
-                                setTooltipPosition({
-                                  top: rect.top - 50, // 50px above citation
-                                  left: rect.left + rect.width / 2 // Center of citation
-                                });
-                                setTooltipJournal(journalName);
-                                setActiveCitationTooltip(citationNum);
-                              }
+                              const rect = e.currentTarget.getBoundingClientRect();
+                              setTooltipPosition({
+                                top: rect.top - 60, // 60px above citation for icon space
+                                left: rect.left + rect.width / 2 // Center of citation
+                              });
+                              setTooltipJournal(journalName);
+                              setActiveCitationTooltip(citationNum);
                             }
                           }}
                         >
