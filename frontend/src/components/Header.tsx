@@ -21,7 +21,7 @@ const Header: React.FC = () => {
       <div className="px-4 sm:px-6 py-3 sm:py-4">
         <h1 
           onClick={handleLogoClick}
-          className="text-lg sm:text-xl font-bold text-gray-900 cursor-pointer hover:text-gray-700 transition-colors active:scale-95"
+          className="text-lg sm:text-xl font-semibold text-gray-900 cursor-pointer hover:text-gray-700 transition-colors active:scale-95"
         >
           CortxAI
         </h1>

@@ -98,8 +98,8 @@ const ChatMessage: React.FC<ChatMessageProps> = ({ message }) => {
           className="fixed z-[9999] px-3 py-2 bg-gray-900 text-white text-xs rounded-lg max-w-[80vw] break-words text-center shadow-xl pointer-events-none"
           style={{
             top: `${tooltipPosition.top}px`,
-            left: `${tooltipPosition.left}px`,
-            transform: 'translate(-50%, 0)'
+            left: `${Math.max(16, Math.min(tooltipPosition.left, window.innerWidth - 16))}px`,
+            transform: tooltipPosition.left < 100 ? 'translate(0, 0)' : 'translate(-50%, 0)'
           }}
         >
           {tooltipJournal}
@@ -127,7 +127,7 @@ const ChatMessage: React.FC<ChatMessageProps> = ({ message }) => {
                 </svg>
               )}
             </div>
-            <span className="text-sm font-medium text-gray-700">
+            <span className="text-sm font-normal text-gray-700">
               {isUser ? 'You' : 'CortxAI'}
             </span>
           </div>
@@ -246,7 +246,7 @@ const ChatMessage: React.FC<ChatMessageProps> = ({ message }) => {
                             href={ref.doi}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="font-medium text-blue-600 hover:text-blue-800 underline mb-1 block transition-colors break-words"
+                            className="font-medium text-gray-900 hover:text-gray-700 underline mb-1 block transition-colors break-words"
                           >
                             {ref.title}
                           </a>
