@@ -927,27 +927,6 @@ def sanitize_response(text: str) -> str:
     for pattern in meta_patterns:
         s = re.sub(pattern, "", s)
     
-    # Remove citation markers (inline numbered citations)
-    # Context-aware patterns to avoid breaking decimals (0.1) and abbreviations (e.g.)
-    
-    # Pattern 1: [1], [1, 2], [1, 2, 3] - but NOT if between digits (like 0.[1])
-    # Negative lookbehind: not preceded by digit+period, not followed by digit
-    s = re.sub(r'(?<!\d\.)\[\d+(?:\s*,\s*\d+)*\](?!\d)', '', s)
-    
-    # Pattern 2: [1-3], [4-6] - with same context awareness
-    s = re.sub(r'(?<!\d\.)\[\d+\s*-\s*\d+\](?!\d)', '', s)
-    
-    # Pattern 3: (1), (1, 2), (1, 2, 3) - but NOT in abbreviations like e.(1)g.
-    # Negative lookbehind: not preceded by letter+period or digit+period
-    s = re.sub(r'(?<![a-zA-Z]\.)(?<!\d\.)\(\d+(?:\s*,\s*\d+)*\)(?!\d)', '', s)
-    
-    # Pattern 4: (1-3), (4-6) - with same context awareness
-    s = re.sub(r'(?<![a-zA-Z]\.)(?<!\d\.)\(\d+\s*-\s*\d+\)(?!\d)', '', s)
-    
-    # Remove stray superscript numbers (citation artifacts)
-    s = re.sub(r"\^\d+", "", s)  # ^1, ^2, ^3
-    s = re.sub(r"\d+(?=\s*$)", "", s, flags=re.MULTILINE)  # Numbers at end of lines
-    
     # Remove Chinese/Japanese/Korean characters (sometimes Gemini hallucinates these)
     s = re.sub(r"[\u4e00-\u9fff\u3040-\u309f\u30a0-\u30ff\uac00-\ud7af]+", "", s)
     
