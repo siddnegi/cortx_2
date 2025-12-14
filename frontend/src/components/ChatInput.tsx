@@ -12,10 +12,17 @@ export interface ChatInputRef {
 const ChatInput = forwardRef<ChatInputRef, ChatInputProps>(({ onSend, disabled = false }, ref) => {
   const [input, setInput] = useState('');
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
 
   useImperativeHandle(ref, () => ({
     focus: () => {
-      textareaRef.current?.focus();
+      // Scroll input into view first (especially important on mobile when keyboard appears)
+      containerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+      
+      // Small delay to ensure scrolling happens before focus
+      setTimeout(() => {
+        textareaRef.current?.focus();
+      }, 150);
     },
   }));
 
@@ -35,24 +42,33 @@ const ChatInput = forwardRef<ChatInputRef, ChatInputProps>(({ onSend, disabled =
   };
 
   return (
-    <div className="bg-white border-t border-gray-200 px-3 sm:px-4 py-3 sm:py-4">
+    <div 
+      ref={containerRef}
+      className="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 px-3 sm:px-4 py-3 sm:py-4 z-50"
+      style={{
+        maxWidth: '100vw',
+        width: '100%',
+      }}
+    >
       <form onSubmit={handleSubmit} className="max-w-4xl mx-auto">
-        <div className="flex items-end gap-2">
+        <div className="flex items-end gap-2 w-full">
           <textarea
             ref={textareaRef}
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={handleKeyDown}
             placeholder="Ask a medical research question..."
-            className="flex-1 px-3 sm:px-4 py-2.5 sm:py-3 text-sm sm:text-base border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-black focus:border-transparent resize-none"
+            className="flex-1 px-3 sm:px-4 py-2.5 sm:py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-black focus:border-transparent resize-none"
             rows={1}
             disabled={disabled}
             style={{
               minHeight: '48px',
               maxHeight: '200px',
+              fontSize: '16px',
               WebkitAppearance: 'none',
               MozAppearance: 'none',
               appearance: 'none',
+              touchAction: 'manipulation',
             }}
             onInput={(e) => {
               const target = e.target as HTMLTextAreaElement;
