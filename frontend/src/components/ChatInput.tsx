@@ -3,9 +3,10 @@ import React, { useState, useRef } from 'react';
 interface ChatInputProps {
   onSend: (message: string) => void;
   disabled?: boolean;
+  sidebarOpen?: boolean;
 }
 
-const ChatInput: React.FC<ChatInputProps> = ({ onSend, disabled = false }) => {
+const ChatInput: React.FC<ChatInputProps> = ({ onSend, disabled = false, sidebarOpen = false }) => {
   const [input, setInput] = useState('');
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -24,6 +25,18 @@ const ChatInput: React.FC<ChatInputProps> = ({ onSend, disabled = false }) => {
     }
   };
 
+  const handleFocus = () => {
+    // Scroll textarea into view when keyboard opens (important for mobile)
+    setTimeout(() => {
+      textareaRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 300); // Delay to allow keyboard animation
+  };
+
+  // Hide input when sidebar is open on mobile
+  if (sidebarOpen) {
+    return null;
+  }
+
   return (
     <div 
       className="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 px-3 sm:px-4 py-3 sm:py-4 z-50"
@@ -39,6 +52,7 @@ const ChatInput: React.FC<ChatInputProps> = ({ onSend, disabled = false }) => {
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={handleKeyDown}
+            onFocus={handleFocus}
             placeholder="Ask a medical research question..."
             className="flex-1 px-3 sm:px-4 py-2.5 sm:py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-black focus:border-transparent resize-none placeholder:text-sm"
             rows={1}

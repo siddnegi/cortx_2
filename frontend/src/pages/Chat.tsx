@@ -460,7 +460,7 @@ const Chat: React.FC = () => {
         </div>
 
         {/* Input - Now fixed at bottom via ChatInput component */}
-        <ChatInput onSend={sendMessage} />
+        <ChatInput onSend={sendMessage} sidebarOpen={sidebarOpen} />
       </div>
     </div>
     </>
