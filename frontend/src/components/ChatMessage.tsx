@@ -16,6 +16,7 @@ const ChatMessage: React.FC<ChatMessageProps> = ({ message }) => {
   const [tooltipPosition, setTooltipPosition] = useState<{top: number, left: number} | null>(null);
   const [tooltipJournal, setTooltipJournal] = useState<string>('');
   const [loadingStage, setLoadingStage] = useState(0);
+  const activeCitationRef = React.useRef<HTMLAnchorElement | null>(null);
 
   const loadingStages = [
     'Preprocessing query',
@@ -28,11 +29,33 @@ const ChatMessage: React.FC<ChatMessageProps> = ({ message }) => {
   // Stage durations in milliseconds (last stage takes longest)
   const stageDurations = [2000, 2000, 2500, 3000, 8000]; // Last stage 8s (most time-consuming)
 
+  // Update tooltip position on scroll to keep it anchored to citation
+  React.useEffect(() => {
+    const updateTooltipPosition = () => {
+      if (activeCitationRef.current && activeCitationTooltip !== null) {
+        const rect = activeCitationRef.current.getBoundingClientRect();
+        setTooltipPosition({
+          top: rect.top + window.scrollY - 60,
+          left: rect.left + rect.width / 2
+        });
+      }
+    };
+
+    if (activeCitationTooltip !== null) {
+      // Update on scroll
+      window.addEventListener('scroll', updateTooltipPosition, true);
+      return () => {
+        window.removeEventListener('scroll', updateTooltipPosition, true);
+      };
+    }
+  }, [activeCitationTooltip]);
+
   // Close citation tooltip when clicking anywhere on the screen
   React.useEffect(() => {
     const handleClickOutside = () => {
       if (activeCitationTooltip !== null) {
         setActiveCitationTooltip(null);
+        activeCitationRef.current = null;
       }
     };
 
@@ -95,7 +118,7 @@ const ChatMessage: React.FC<ChatMessageProps> = ({ message }) => {
       {/* Global Tooltip - only one at a time */}
       {activeCitationTooltip !== null && tooltipPosition && (
         <div 
-          className="absolute z-[9999] px-3 py-2 bg-gray-900 text-white text-xs rounded-lg max-w-[80vw] break-words text-center shadow-xl pointer-events-none"
+          className="fixed z-[9999] px-3 py-2 bg-gray-900 text-white text-xs rounded-lg max-w-[80vw] break-words text-center shadow-xl pointer-events-none"
           style={{
             top: `${tooltipPosition.top}px`,
             left: `${Math.max(16, Math.min(tooltipPosition.left, window.innerWidth - 16))}px`,
@@ -202,6 +225,7 @@ const ChatMessage: React.FC<ChatMessageProps> = ({ message }) => {
                                 // Let the link navigate normally
                                 setActiveCitationTooltip(null);
                                 setTooltipPosition(null);
+                                activeCitationRef.current = null;
                                 return;
                               }
                               
@@ -209,9 +233,12 @@ const ChatMessage: React.FC<ChatMessageProps> = ({ message }) => {
                               e.preventDefault();
                               e.stopPropagation();
                               
+                              // Store reference to citation element
+                              activeCitationRef.current = e.currentTarget;
+                              
                               const rect = e.currentTarget.getBoundingClientRect();
                               setTooltipPosition({
-                                top: rect.top - 60, // 60px above citation for icon space
+                                top: rect.top + window.scrollY - 60, // 60px above citation
                                 left: rect.left + rect.width / 2 // Center of citation
                               });
                               setTooltipJournal(journalName);
