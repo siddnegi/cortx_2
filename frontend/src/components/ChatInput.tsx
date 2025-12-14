@@ -25,11 +25,30 @@ const ChatInput: React.FC<ChatInputProps> = ({ onSend, disabled = false, sidebar
     }
   };
 
-  const handleFocus = () => {
-    // Scroll textarea into view when keyboard opens (important for mobile)
+  const scrollToInput = () => {
+    // Immediate scroll
+    textareaRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    
+    // Retry after keyboard animation (iOS Safari can be slow)
     setTimeout(() => {
       textareaRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }, 300); // Delay to allow keyboard animation
+    }, 100);
+    
+    setTimeout(() => {
+      textareaRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 300);
+    
+    setTimeout(() => {
+      textareaRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 500);
+  };
+
+  const handleFocus = () => {
+    scrollToInput();
+  };
+
+  const handleClick = () => {
+    scrollToInput();
   };
 
   // Hide input when sidebar is open on mobile
@@ -53,6 +72,7 @@ const ChatInput: React.FC<ChatInputProps> = ({ onSend, disabled = false, sidebar
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={handleKeyDown}
             onFocus={handleFocus}
+            onClick={handleClick}
             placeholder="Ask a medical research question..."
             className="flex-1 px-3 sm:px-4 py-2.5 sm:py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-black focus:border-transparent resize-none placeholder:text-sm"
             rows={1}
