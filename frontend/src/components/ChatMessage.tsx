@@ -101,33 +101,13 @@ const ChatMessage: React.FC<ChatMessageProps> = ({ message }) => {
 
           {/* Content */}
           {isLoading ? (
-            <div className="space-y-3">
-              {/* Current loading stage with emphasis */}
-              <div className="flex items-center gap-3">
-                <div className="flex gap-1">
-                  <div className="w-2 h-2 bg-blue-500 rounded-full animate-bounce" style={{ animationDelay: '0ms' }}></div>
-                  <div className="w-2 h-2 bg-blue-500 rounded-full animate-bounce" style={{ animationDelay: '150ms' }}></div>
-                  <div className="w-2 h-2 bg-blue-500 rounded-full animate-bounce" style={{ animationDelay: '300ms' }}></div>
-                </div>
-                <span className="text-gray-900 text-sm font-medium">{loadingStages[loadingStage]}</span>
+            <div className="flex items-center gap-3">
+              <div className="flex gap-1">
+                <div className="w-2 h-2 bg-blue-500 rounded-full animate-bounce" style={{ animationDelay: '0ms' }}></div>
+                <div className="w-2 h-2 bg-blue-500 rounded-full animate-bounce" style={{ animationDelay: '150ms' }}></div>
+                <div className="w-2 h-2 bg-blue-500 rounded-full animate-bounce" style={{ animationDelay: '300ms' }}></div>
               </div>
-              {/* Progress indicator showing all stages */}
-              <div className="space-y-1.5 pl-1">
-                {loadingStages.map((stage, idx) => (
-                  <div key={idx} className="flex items-center gap-2 text-xs">
-                    <div className={`w-1.5 h-1.5 rounded-full ${
-                      idx < loadingStage ? 'bg-green-500' : 
-                      idx === loadingStage ? 'bg-blue-500 animate-pulse' : 
-                      'bg-gray-300'
-                    }`}></div>
-                    <span className={`${
-                      idx < loadingStage ? 'text-green-600 line-through' : 
-                      idx === loadingStage ? 'text-blue-600 font-medium' : 
-                      'text-gray-400'
-                    }`}>{stage}</span>
-                  </div>
-                ))}
-              </div>
+              <span className="text-gray-900 text-sm font-medium">{loadingStages[loadingStage]}</span>
             </div>
           ) : (
             <div className="prose prose-sm max-w-none prose-headings:font-bold prose-h1:text-2xl prose-h2:text-xl prose-h3:text-lg prose-p:my-2 prose-p:leading-7 prose-ul:my-2 prose-ol:my-2 prose-li:my-1 prose-strong:font-semibold prose-strong:text-black">
