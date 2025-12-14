@@ -13,6 +13,8 @@ const ChatMessage: React.FC<ChatMessageProps> = ({ message }) => {
   const [loadingMoreReferences, setLoadingMoreReferences] = useState(false);
   const [initialReferenceCount] = useState(message.references?.length || 0);
   const [activeCitationTooltip, setActiveCitationTooltip] = useState<number | null>(null);
+  const [tooltipPosition, setTooltipPosition] = useState<{top: number, left: number} | null>(null);
+  const [tooltipJournal, setTooltipJournal] = useState<string>('');
   const [loadingStage, setLoadingStage] = useState(0);
 
   const loadingStages = [
@@ -89,9 +91,26 @@ const ChatMessage: React.FC<ChatMessageProps> = ({ message }) => {
   };
 
   return (
-    <div className={`flex ${isUser ? 'justify-end' : 'justify-start'}`}>
-      <div className={`${isUser ? 'max-w-[85%] sm:max-w-[75%]' : 'w-full max-w-full'}`}>
-        {/* Message Bubble */}
+    <>
+      {/* Global Tooltip - only one at a time */}
+      {activeCitationTooltip !== null && tooltipPosition && (
+        <div 
+          className="fixed z-[9999] px-3 py-2 bg-gray-900 text-white text-xs rounded-lg max-w-[80vw] break-words text-center shadow-xl pointer-events-none"
+          style={{
+            top: `${tooltipPosition.top}px`,
+            left: `${tooltipPosition.left}px`,
+            transform: 'translate(-50%, 0)'
+          }}
+        >
+          {tooltipJournal}
+          {/* Arrow pointing down */}
+          <div className="absolute top-full left-1/2 transform -translate-x-1/2 border-4 border-transparent border-t-gray-900"></div>
+        </div>
+      )}
+      
+      <div className={`flex ${isUser ? 'justify-end' : 'justify-start'}`}>
+        <div className={`${isUser ? 'max-w-[85%] sm:max-w-[75%]' : 'w-full max-w-full'}`}>
+          {/* Message Bubble */}
         <div className={`message-bubble ${isUser ? 'message-user' : 'message-assistant'} text-sm sm:text-base`}>
           {/* Role Badge */}
           <div className="flex items-center gap-2 mb-2">
@@ -165,34 +184,35 @@ const ChatMessage: React.FC<ChatMessageProps> = ({ message }) => {
                       const journalName = reference?.journal || 'Journal information not available';
                       
                       return (
-                        <span className="relative inline-block group">
-                          <a 
-                            {...props} 
-                            className="citation-link inline-flex items-center justify-center min-w-[24px] px-1 mx-0.5 text-sm font-bold text-blue-600 hover:text-blue-800 transition-all duration-200 hover:scale-110 no-underline cursor-pointer"
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            onClick={(e) => {
-                              // On mobile, toggle tooltip on click (single click shows journal, prevents navigation)
-                              if (window.innerWidth < 768) {
-                                e.preventDefault();
-                                e.stopPropagation(); // Prevent click from bubbling to document listener
-                                setActiveCitationTooltip(prev => prev === citationNum ? null : citationNum);
+                        <a 
+                          {...props} 
+                          className="citation-link inline-flex items-center justify-center min-w-[24px] px-1 mx-0.5 text-sm font-bold text-blue-600 hover:text-blue-800 transition-all duration-200 hover:scale-110 no-underline cursor-pointer"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={(e) => {
+                            // On mobile, show tooltip on click (single click shows journal, prevents navigation)
+                            if (window.innerWidth < 768) {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              
+                              // Toggle: if same citation clicked, close; otherwise show new one
+                              if (activeCitationTooltip === citationNum) {
+                                setActiveCitationTooltip(null);
+                                setTooltipPosition(null);
+                              } else {
+                                const rect = e.currentTarget.getBoundingClientRect();
+                                setTooltipPosition({
+                                  top: rect.top - 50, // 50px above citation
+                                  left: rect.left + rect.width / 2 // Center of citation
+                                });
+                                setTooltipJournal(journalName);
+                                setActiveCitationTooltip(citationNum);
                               }
-                            }}
-                          >
-                            {children}
-                          </a>
-                          {/* Tooltip - positioned above citation, constrained to viewport */}
-                          <div className={`citation-tooltip absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-3 py-2 bg-gray-900 text-white text-xs rounded-lg max-w-[80vw] break-words text-center pointer-events-none z-[9999] shadow-xl whitespace-normal ${
-                            activeCitationTooltip === citationNum 
-                              ? 'opacity-100 visible' 
-                              : 'opacity-0 invisible group-hover:opacity-100 group-hover:visible'
-                          } transition-all duration-200`}>
-                            {journalName}
-                            {/* Arrow pointing down to citation */}
-                            <div className="absolute top-full left-1/2 transform -translate-x-1/2 border-4 border-transparent border-t-gray-900"></div>
-                          </div>
-                        </span>
+                            }
+                          }}
+                        >
+                          {children}
+                        </a>
                       );
                     }
                     
@@ -303,7 +323,8 @@ const ChatMessage: React.FC<ChatMessageProps> = ({ message }) => {
           )}
         </div>
       </div>
-    </div>
+      </div>
+    </>
   );
 };
 
