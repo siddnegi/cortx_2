@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { useChat } from '../contexts/ChatContext';
+import { useLocation } from 'react-router-dom';
 import type { Conversation, Message } from '../types/index';
 import api from '../utils/axios';
 import { API_ENDPOINTS } from '../config/api';
@@ -12,6 +13,7 @@ import Header from '../components/Header';
 const Chat: React.FC = () => {
   const { user } = useAuth();
   const { updateMessageCache } = useChat();
+  const location = useLocation();
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [currentConversation, setCurrentConversation] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
@@ -25,6 +27,17 @@ const Chat: React.FC = () => {
   useEffect(() => {
     loadConversations();
   }, []);
+
+  // Check for newChat state from Header navigation
+  useEffect(() => {
+    if (location.state?.newChat) {
+      // Reset to new chat window
+      setCurrentConversation(null);
+      setMessages([]);
+      // Clear the state to prevent repeated resets
+      window.history.replaceState({}, document.title);
+    }
+  }, [location]);
 
   // Track if we're creating a new conversation to avoid loading messages immediately
   const isCreatingNewConversation = useRef(false);

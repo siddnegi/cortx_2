@@ -8,8 +8,9 @@ const Header: React.FC = () => {
 
   const handleLogoClick = () => {
     if (user) {
-      // When logged in, go to chat (new chat)
-      navigate('/chat');
+      // When logged in, go to chat and reset to new conversation
+      // Using state to signal new chat window
+      navigate('/chat', { state: { newChat: true } });
     } else {
       // When not logged in, go to home
       navigate('/');
