@@ -1,30 +1,13 @@
-import React, { useState, useRef, useImperativeHandle, forwardRef } from 'react';
+import React, { useState, useRef } from 'react';
 
 interface ChatInputProps {
   onSend: (message: string) => void;
   disabled?: boolean;
 }
 
-export interface ChatInputRef {
-  focus: () => void;
-}
-
-const ChatInput = forwardRef<ChatInputRef, ChatInputProps>(({ onSend, disabled = false }, ref) => {
+const ChatInput: React.FC<ChatInputProps> = ({ onSend, disabled = false }) => {
   const [input, setInput] = useState('');
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const containerRef = useRef<HTMLDivElement>(null);
-
-  useImperativeHandle(ref, () => ({
-    focus: () => {
-      // Scroll input into view first (especially important on mobile when keyboard appears)
-      containerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
-      
-      // Small delay to ensure scrolling happens before focus
-      setTimeout(() => {
-        textareaRef.current?.focus();
-      }, 150);
-    },
-  }));
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -43,7 +26,6 @@ const ChatInput = forwardRef<ChatInputRef, ChatInputProps>(({ onSend, disabled =
 
   return (
     <div 
-      ref={containerRef}
       className="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 px-3 sm:px-4 py-3 sm:py-4 z-50"
       style={{
         maxWidth: '100vw',
@@ -58,7 +40,7 @@ const ChatInput = forwardRef<ChatInputRef, ChatInputProps>(({ onSend, disabled =
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={handleKeyDown}
             placeholder="Ask a medical research question..."
-            className="flex-1 px-3 sm:px-4 py-2.5 sm:py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-black focus:border-transparent resize-none"
+            className="flex-1 px-3 sm:px-4 py-2.5 sm:py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-black focus:border-transparent resize-none placeholder:text-sm"
             rows={1}
             disabled={disabled}
             style={{
@@ -103,8 +85,6 @@ const ChatInput = forwardRef<ChatInputRef, ChatInputProps>(({ onSend, disabled =
       </form>
     </div>
   );
-});
-
-ChatInput.displayName = 'ChatInput';
+};
 
 export default ChatInput;

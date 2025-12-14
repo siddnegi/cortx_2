@@ -6,7 +6,7 @@ import api from '../utils/axios';
 import { API_ENDPOINTS } from '../config/api';
 import Sidebar from '../components/Sidebar';
 import ChatMessage from '../components/ChatMessage';
-import ChatInput, { type ChatInputRef } from '../components/ChatInput';
+import ChatInput from '../components/ChatInput';
 import Header from '../components/Header';
 
 const Chat: React.FC = () => {
@@ -17,7 +17,6 @@ const Chat: React.FC = () => {
   const [messages, setMessages] = useState<Message[]>([]);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  const chatInputRef = useRef<ChatInputRef>(null);
   const activeRequestsRef = useRef<Map<string, AbortController>>(new Map());
   const activePollsRef = useRef<Map<string, ReturnType<typeof setInterval>>>(new Map()); // Track active polling intervals
   const [activeConversations, setActiveConversations] = useState<Set<string>>(new Set()); // Track conversations with pending tasks
@@ -138,10 +137,6 @@ const Chat: React.FC = () => {
     // Just switch to empty state - conversation will be created when user sends first message
     setCurrentConversation(null);
     setMessages([]);
-    // Focus input after state updates
-    setTimeout(() => {
-      chatInputRef.current?.focus();
-    }, 100);
   };
 
   const deleteConversation = async (id: string) => {
@@ -465,7 +460,7 @@ const Chat: React.FC = () => {
         </div>
 
         {/* Input - Now fixed at bottom via ChatInput component */}
-        <ChatInput ref={chatInputRef} onSend={sendMessage} />
+        <ChatInput onSend={sendMessage} />
       </div>
     </div>
     </>
