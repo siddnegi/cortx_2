@@ -237,40 +237,53 @@ const ChatMessage: React.FC<ChatMessageProps> = ({ message }) => {
               </h4>
               <div className="space-y-3">
                 {displayedReferences?.map((ref, index) => (
-                  <div key={ref.id} className="text-sm bg-white p-3 rounded-lg border border-gray-200 hover:border-gray-300 transition-colors">
-                    <div className="flex items-start gap-2">
-                      <span className="text-gray-400 font-medium text-xs mt-0.5">[{index + 1}]</span>
-                      <div className="flex-1 min-w-0">
+                  <div key={ref.id} className="text-sm bg-white p-4 rounded-lg border border-gray-200 hover:border-gray-300 transition-colors">
+                    <div className="flex items-start gap-3">
+                      <span className="text-blue-600 font-semibold text-sm">[{index + 1}]</span>
+                      <div className="flex-1 min-w-0 space-y-2">
+                        {/* Title */}
                         {ref.doi ? (
                           <a
                             href={ref.doi}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="font-medium text-gray-900 hover:text-gray-700 underline mb-1 block transition-colors break-words"
+                            className="font-medium text-gray-900 hover:text-gray-700 underline block transition-colors break-words"
                           >
                             {ref.title}
                           </a>
                         ) : (
-                          <p className="font-medium text-gray-900 mb-1 break-words">{ref.title}</p>
+                          <p className="font-medium text-gray-900 break-words">{ref.title}</p>
                         )}
-                        <p className="text-gray-600 text-xs mb-1.5 break-words">{ref.authors}</p>
-                        <div className="flex items-center flex-wrap gap-2 text-xs text-gray-500">
-                          <span className="font-medium break-words">{ref.journal}</span>
-                          {ref.pub_date && (
-                            <span className="text-gray-500">({ref.pub_date})</span>
-                          )}
+                        
+                        {/* Authors */}
+                        <p className="text-gray-600 text-xs break-words leading-relaxed">{ref.authors}</p>
+                        
+                        {/* Date of Publication */}
+                        {ref.pub_date && (
+                          <p className="text-gray-500 text-xs">
+                            <span className="font-medium">Published:</span> {ref.pub_date}
+                          </p>
+                        )}
+                        
+                        {/* Journal Name */}
+                        <p className="text-gray-700 text-xs font-medium break-words">{ref.journal}</p>
+                        
+                        {/* Quartile, H-index, Citations */}
+                        <div className="flex items-center flex-wrap gap-2 text-xs">
                           {ref.quartile && (
-                            <span className="px-2 py-0.5 bg-blue-50 text-blue-700 rounded font-medium">
+                            <span className="px-2 py-1 bg-blue-50 text-blue-700 rounded font-medium">
                               {ref.quartile}
                             </span>
                           )}
                           {ref.h_index && (
-                            <span className="px-2 py-0.5 bg-green-50 text-green-700 rounded font-medium">
+                            <span className="px-2 py-1 bg-green-50 text-green-700 rounded font-medium">
                               H-index: {ref.h_index}
                             </span>
                           )}
                           {ref.citations > 0 && (
-                            <span className="text-gray-500">{ref.citations} citations</span>
+                            <span className="px-2 py-1 bg-gray-50 text-gray-600 rounded font-medium">
+                              {ref.citations} citations
+                            </span>
                           )}
                         </div>
                       </div>
