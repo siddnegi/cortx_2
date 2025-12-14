@@ -26,6 +26,20 @@ const ChatMessage: React.FC<ChatMessageProps> = ({ message }) => {
   // Stage durations in milliseconds (last stage takes longest)
   const stageDurations = [2000, 2000, 2500, 3000, 8000]; // Last stage 8s (most time-consuming)
 
+  // Close citation tooltip when clicking anywhere on the screen
+  React.useEffect(() => {
+    const handleClickOutside = () => {
+      if (activeCitationTooltip !== null) {
+        setActiveCitationTooltip(null);
+      }
+    };
+
+    document.addEventListener('click', handleClickOutside);
+    return () => {
+      document.removeEventListener('click', handleClickOutside);
+    };
+  }, [activeCitationTooltip]);
+
   // Progress through loading stages with variable timing
   React.useEffect(() => {
     if (isLoading) {
@@ -161,29 +175,22 @@ const ChatMessage: React.FC<ChatMessageProps> = ({ message }) => {
                               // On mobile, toggle tooltip on click (single click shows journal, prevents navigation)
                               if (window.innerWidth < 768) {
                                 e.preventDefault();
+                                e.stopPropagation(); // Prevent click from bubbling to document listener
                                 setActiveCitationTooltip(prev => prev === citationNum ? null : citationNum);
                               }
                             }}
                           >
                             {children}
                           </a>
-                          {/* Tooltip - show on hover (desktop) or click (mobile), constrained to viewport */}
-                          <div className={`citation-tooltip fixed left-1/2 transform -translate-x-1/2 px-3 py-2 bg-gray-900 text-white text-xs rounded-lg max-w-[90vw] break-words pointer-events-none z-[9999] shadow-xl ${
+                          {/* Tooltip - positioned above citation, constrained to viewport */}
+                          <div className={`citation-tooltip absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-3 py-2 bg-gray-900 text-white text-xs rounded-lg max-w-[80vw] break-words text-center pointer-events-none z-[9999] shadow-xl whitespace-normal ${
                             activeCitationTooltip === citationNum 
-                              ? 'opacity-100 visible top-[20%]' 
-                              : 'opacity-0 invisible group-hover:opacity-100 group-hover:visible group-hover:bottom-full group-hover:mb-2'
-                          } transition-all duration-200`}
-                          style={{
-                            // Center horizontally and prevent overflow
-                            maxWidth: 'calc(100vw - 32px)',
-                            left: '50%',
-                            ...(activeCitationTooltip === citationNum ? { top: '20%' } : {})
-                          }}>
-                            <div className="text-center">{journalName}</div>
-                            {/* Arrow for hover state only */}
-                            {activeCitationTooltip !== citationNum && (
-                              <div className="absolute top-full left-1/2 transform -translate-x-1/2 border-4 border-transparent border-t-gray-900"></div>
-                            )}
+                              ? 'opacity-100 visible' 
+                              : 'opacity-0 invisible group-hover:opacity-100 group-hover:visible'
+                          } transition-all duration-200`}>
+                            {journalName}
+                            {/* Arrow pointing down to citation */}
+                            <div className="absolute top-full left-1/2 transform -translate-x-1/2 border-4 border-transparent border-t-gray-900"></div>
                           </div>
                         </span>
                       );
