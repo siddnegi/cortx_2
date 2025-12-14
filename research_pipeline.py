@@ -729,6 +729,10 @@ def add_citations_with_doi_mapping(response, vertex_to_citation_map):
         supports = candidate.grounding_metadata.grounding_supports
         chunks = candidate.grounding_metadata.grounding_chunks
         
+        # Safety check: if no supports or chunks, return text as-is
+        if not supports or not chunks:
+            return text
+        
         # Sort supports by end_index in descending order to avoid shifting issues
         sorted_supports = sorted(supports, key=lambda s: s.segment.end_index, reverse=True)
         
