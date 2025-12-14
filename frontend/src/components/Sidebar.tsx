@@ -107,11 +107,10 @@ const Sidebar: React.FC<SidebarProps> = ({
                       {conv.title}
                     </p>
                     <p className="text-xs text-gray-500 truncate">
-                      {new Date(conv.created_at || conv.updated_at).toLocaleDateString('en-IN', { 
+                      {new Date(conv.created_at || conv.updated_at).toLocaleDateString(undefined, { 
                         month: 'short', 
                         day: 'numeric',
-                        year: new Date(conv.created_at || conv.updated_at).getFullYear() !== new Date().getFullYear() ? 'numeric' : undefined,
-                        timeZone: 'Asia/Kolkata'
+                        year: new Date(conv.created_at || conv.updated_at).getFullYear() !== new Date().getFullYear() ? 'numeric' : undefined
                       })} | {conv.message_count} {conv.message_count === 1 ? 'message' : 'messages'}
                     </p>
                   </div>
