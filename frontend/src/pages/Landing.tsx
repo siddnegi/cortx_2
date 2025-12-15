@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../contexts/AuthContext';
 import Header from '../components/Header';
 
 interface SampleQuestion {
@@ -52,8 +53,21 @@ const sampleQuestions: SampleQuestion[] = [
 
 const Landing: React.FC = () => {
   const navigate = useNavigate();
+  const { user, loading } = useAuth();
   const [showAll, setShowAll] = useState(false);
   const displayedQuestions = showAll ? sampleQuestions : sampleQuestions.slice(0, 2);
+
+  // Redirect to chat if already logged in
+  useEffect(() => {
+    if (!loading && user) {
+      navigate('/chat', { replace: true });
+    }
+  }, [user, loading, navigate]);
+
+  // Show nothing while checking auth to avoid flash
+  if (loading) {
+    return null;
+  }
 
   return (
     <div className="min-h-screen bg-white relative">

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { API_ENDPOINTS } from '../config/api';
@@ -7,7 +7,7 @@ import Header from '../components/Header';
 
 const Login: React.FC = () => {
   const navigate = useNavigate();
-  const { login } = useAuth();
+  const { login, user, loading: authLoading } = useAuth();
   
   const [email, setEmail] = useState('');
   const [otp, setOtp] = useState('');
@@ -16,6 +16,18 @@ const Login: React.FC = () => {
   const [error, setError] = useState('');
   const [resendTimer, setResendTimer] = useState(30);
   const [canResend, setCanResend] = useState(false);
+
+  // Redirect to chat if already logged in
+  useEffect(() => {
+    if (!authLoading && user) {
+      navigate('/chat', { replace: true });
+    }
+  }, [user, authLoading, navigate]);
+
+  // Show nothing while checking auth
+  if (authLoading) {
+    return null;
+  }
 
   React.useEffect(() => {
     let interval: number;

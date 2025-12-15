@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { API_ENDPOINTS } from '../config/api';
@@ -27,7 +27,7 @@ const specialties = [
 
 const Signup: React.FC = () => {
   const navigate = useNavigate();
-  const { login } = useAuth();
+  const { login, user, loading: authLoading } = useAuth();
   
   const [formData, setFormData] = useState({
     first_name: '',
@@ -43,6 +43,18 @@ const Signup: React.FC = () => {
   const [otpSent, setOtpSent] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
+
+  // Redirect to chat if already logged in
+  useEffect(() => {
+    if (!authLoading && user) {
+      navigate('/chat', { replace: true });
+    }
+  }, [user, authLoading, navigate]);
+
+  // Show nothing while checking auth
+  if (authLoading) {
+    return null;
+  }
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const { name, value } = e.target;
