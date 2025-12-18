@@ -59,14 +59,14 @@ const Sidebar: React.FC<SidebarProps> = ({
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
             </svg>
-            New Conversation
+            New Session
           </button>
         </div>
 
         {/* Conversations List */}
         <div className="flex-1 overflow-y-auto p-2 sm:p-3">
           <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2 px-2 sm:px-3">
-            Recent Conversations
+            Recent Sessions
           </h3>
           
           {conversations.length === 0 ? (

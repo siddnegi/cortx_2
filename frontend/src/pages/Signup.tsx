@@ -158,11 +158,11 @@ const Signup: React.FC = () => {
         <div className="max-w-md w-full bg-white rounded-xl p-6 sm:p-8 shadow-lg border border-gray-200 my-8"
         >
           <div className="text-center mb-6 sm:mb-8">
-            <h1 className="text-2xl sm:text-3xl font-bold mb-2">{otpSent ? 'Verify Your Email' : 'Doctor Registration'}</h1>
+            <h1 className="text-2xl sm:text-3xl font-bold mb-2">{otpSent ? 'Verify Your Email' : 'Physician Registration'}</h1>
             <p className="text-sm sm:text-base text-gray-600">
               {otpSent 
                 ? 'Enter the OTP sent to your email to complete registration' 
-                : 'Create your CortxAI account to access medical research assistance'}
+                : 'Create a new CortxAI account'}
             </p>
           </div>
 

@@ -458,9 +458,7 @@ const Chat: React.FC = () => {
             {messages.length === 0 ? (
               <div className="flex flex-col items-center justify-center h-full min-h-[60vh] px-4 text-center">
                 <h1 className="text-3xl sm:text-4xl font-semibold text-gray-900 mb-3 animate-fade-in">CortxAI</h1>
-                <p className="text-gray-600 text-base sm:text-lg animate-fade-in" style={{ animationDelay: '0.2s' }}>
-                  Start a conversation by asking a medical research question
-                </p>
+                
               </div>
             ) : (
               messages.map((message) => (
