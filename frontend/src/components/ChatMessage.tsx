@@ -218,32 +218,30 @@ const ChatMessage: React.FC<ChatMessageProps> = ({ message }) => {
                           target="_blank"
                           rel="noopener noreferrer"
                           onClick={(e) => {
-                            // On mobile: first click shows tooltip, second click (when tooltip visible) navigates
-                            if (window.innerWidth < 768) {
-                              // If tooltip is already showing for this citation, let it navigate
-                              if (activeCitationTooltip === citationNum) {
-                                // Let the link navigate normally
-                                setActiveCitationTooltip(null);
-                                setTooltipPosition(null);
-                                activeCitationRef.current = null;
-                                return;
-                              }
-                              
-                              // First click: show tooltip, prevent navigation
-                              e.preventDefault();
-                              e.stopPropagation();
-                              
-                              // Store reference to citation element
-                              activeCitationRef.current = e.currentTarget;
-                              
-                              const rect = e.currentTarget.getBoundingClientRect();
-                              setTooltipPosition({
-                                top: rect.top + window.scrollY - 60, // 60px above citation
-                                left: rect.left + rect.width / 2 // Center of citation
-                              });
-                              setTooltipJournal(journalName);
-                              setActiveCitationTooltip(citationNum);
+                            // First click shows tooltip/modal, second click (when tooltip visible) navigates
+                            // If tooltip is already showing for this citation, let it navigate
+                            if (activeCitationTooltip === citationNum) {
+                              // Let the link navigate normally
+                              setActiveCitationTooltip(null);
+                              setTooltipPosition(null);
+                              activeCitationRef.current = null;
+                              return;
                             }
+                            
+                            // First click: show tooltip, prevent navigation
+                            e.preventDefault();
+                            e.stopPropagation();
+                            
+                            // Store reference to citation element
+                            activeCitationRef.current = e.currentTarget;
+                            
+                            const rect = e.currentTarget.getBoundingClientRect();
+                            setTooltipPosition({
+                              top: rect.top + window.scrollY - 60, // 60px above citation
+                              left: rect.left + rect.width / 2 // Center of citation
+                            });
+                            setTooltipJournal(journalName);
+                            setActiveCitationTooltip(citationNum);
                           }}
                         >
                           {children}

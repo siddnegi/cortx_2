@@ -453,7 +453,7 @@ const Chat: React.FC = () => {
           )}
 
         {/* Messages */}
-        <div className="flex-1 overflow-y-auto overflow-x-hidden px-3 sm:px-4 py-4 sm:py-6 pt-20 lg:pt-4 pb-32">
+        <div className="flex-1 overflow-y-auto overflow-x-hidden px-3 sm:px-4 pt-20 lg:pt-4" style={{ paddingBottom: '180px' }}>
           <div className="max-w-4xl mx-auto space-y-4 sm:space-y-6 w-full">
             {messages.length === 0 ? (
               <div className="flex flex-col items-center justify-center h-full min-h-[60vh] px-4 text-center">

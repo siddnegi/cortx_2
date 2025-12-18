@@ -55,14 +55,9 @@ const ChatInput: React.FC<ChatInputProps> = ({ onSend, disabled = false, sidebar
     scrollToInput();
   };
 
-  // Hide input when sidebar is open on mobile
-  if (sidebarOpen) {
-    return null;
-  }
-
   return (
     <div 
-      className="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 px-3 sm:px-4 py-3 sm:py-4 z-50"
+      className={`fixed bottom-0 right-0 bg-white border-t border-gray-200 px-3 sm:px-4 py-3 sm:py-4 z-50 ${sidebarOpen ? 'hidden lg:block left-0 lg:left-80' : 'block left-0'}`}
       style={{
         maxWidth: '100vw',
         width: '100%',

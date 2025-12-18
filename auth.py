@@ -28,7 +28,7 @@ SMTP_PORT = int(os.getenv("SMTP_PORT", "587"))
 SMTP_USER = os.getenv("SMTP_USER")  # Your Gmail address
 SMTP_PASSWORD = os.getenv("SMTP_PASSWORD")  # Gmail app password
 FROM_EMAIL = os.getenv("FROM_EMAIL", SMTP_USER)
-FROM_NAME = "Cortx AI"
+FROM_NAME = "CortxAI"
 
 
 def generate_otp() -> str:
@@ -51,7 +51,7 @@ def send_otp_email(email: str, otp: str, name: str = "Doctor") -> bool:
     try:
         # Create message
         msg = MIMEMultipart('alternative')
-        msg['Subject'] = f"Your Cortx AI Verification Code: {otp}"
+        msg['Subject'] = f"Your CortxAI Verification Code: {otp}"
         msg['From'] = f"{FROM_NAME} <{FROM_EMAIL}>"
         msg['To'] = email
         
@@ -74,13 +74,13 @@ def send_otp_email(email: str, otp: str, name: str = "Doctor") -> bool:
         <body>
             <div class="container">
                 <div class="header">
-                    <div class="logo">Cortx AI</div>
+                    <div class="logo">CortxAI</div>
                 </div>
                 
-                <p class="message">Hello Dr. {name.split()[0]},</p>
+                <p class="message">Hello {name},</p>
                 
                 <p class="message">
-                    Thank you for joining Cortx AI, your intelligent medical research assistant.
+                    Thank you for joining CortxAI, your clinical decision support tool.
                     To complete your verification, please use the following code:
                 </p>
                 
@@ -95,7 +95,7 @@ def send_otp_email(email: str, otp: str, name: str = "Doctor") -> bool:
                 </p>
                 
                 <div class="footer">
-                    <p>Cortx AI - Medical Research Intelligence</p>
+                    <p>CortxAI - Your clinical decision support tool</p>
                     <p>This is an automated message, please do not reply.</p>
                 </div>
             </div>
@@ -105,15 +105,15 @@ def send_otp_email(email: str, otp: str, name: str = "Doctor") -> bool:
         
         # Plain text fallback
         text = f"""
-        Hello Dr. {name.split()[0]},
+        Hello {name},
         
-        Your Cortx AI verification code is: {otp}
+        Your CortxAI verification code is: {otp}
         
         This code will expire in 10 minutes.
         
         If you didn't request this code, please ignore this email.
         
-        - Cortx AI Team
+        - CortxAI Team
         """
         
         part1 = MIMEText(text, 'plain')
