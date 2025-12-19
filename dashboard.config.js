@@ -1,8 +1,10 @@
 module.exports = {
   apps: [{
     name: 'cortx-dashboard',
-    script: '/root/cortx/venv/bin/streamlit',
+    script: 'streamlit',
     args: 'run dashboard.py --server.port=9000 --server.address=0.0.0.0 --server.headless=true',
+    interpreter: '/root/cortx/venv/bin/python3',
+    interpreter_args: '-m',
     cwd: '/root/cortx',
     env: {
       PYTHONUNBUFFERED: '1',
