@@ -75,6 +75,7 @@ def send_otp_email(email: str, otp: str, name: str = "Doctor") -> bool:
             <div class="container">
                 <div class="header">
                     <div class="logo">CortxAI</div>
+                    <p style="color: #737373;">www.cortx.in</p>
                 </div>
                 
                 <p class="message">Hello {name},</p>
@@ -96,6 +97,7 @@ def send_otp_email(email: str, otp: str, name: str = "Doctor") -> bool:
                 
                 <div class="footer">
                     <p>CortxAI - Your clinical decision support tool</p>
+                    <p style="font-weight: bold; color: #0ea5e9; text-decoration: underline;">www.cortx.in</p>
                     <p>This is an automated message, please do not reply.</p>
                 </div>
             </div>
