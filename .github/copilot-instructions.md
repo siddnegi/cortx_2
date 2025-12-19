@@ -1,45 +1,79 @@
-# Copilot Instructions for Medical Research Pipeline
+# Cortx AI - Copilot Instructions
 
 ## Project Overview
-This project is a medical research chat interface (`research_pipeline.py`) that integrates:
-- **Google Gemini (2.0 Flash Exp)**: For answering queries with web grounding.
-- **DeepSeek (via OpenRouter)**: For summarizing dialogue context.
-- **PubMed/PMC APIs**: For fetching metadata of cited research papers.
-- **SCImago Data**: For journal metrics (H-index, Quartile).
+Cortx AI is a medical research intelligence platform that combines:
+- **Frontend**: React (Vite) + TypeScript + Tailwind CSS
+- **Backend**: FastAPI (Python) + SQLAlchemy + SQLite
+- **AI Core**: Google Gemini 2.0 Flash (grounding) + DeepSeek R1 (summarization)
+- **Data Sources**: PubMed/PMC APIs + SCImago Journal Rank
 
 ## Architecture & Key Components
-- **Single-Script Design**: The entire logic resides in `research_pipeline.py`.
-- **Metadata Fetching**: 
-  - `fetch_metadata(id_list)`: The core function. Handles both `PMC` (OAI-PMH) and `PMID` (E-utilities) identifiers.
-  - **Robustness**: Uses extensive `try-except` blocks to prevent API failures from crashing the pipeline.
-- **Journal Metrics**: 
-  - `get_journal_metrics(journal_name)`: Uses `rapidfuzz` to match journal names against `scimagojr 2024.csv`.
-  - **Caching**: Caches the loaded CSV dataframe on the function attribute `get_journal_metrics.ranking_df`.
-- **Context Loop**: 
-  - `main_chat_loop()`: Manages the conversation, calls Gemini, extracts links, fetches metadata, and updates the DeepSeek summary.
 
-## Setup & Environment
-- **Dependencies**: `rapidfuzz`, `requests`, `pandas`, `tqdm`, `google-genai`, `xml.etree.ElementTree`.
-- **External Data**: Requires `scimagojr 2024.csv` in the root directory for journal metrics.
-- **API Keys**: 
-  - `GOOGLE_API_KEY` (Gemini)
-  - `OPENROUTER_API_KEY` (DeepSeek)
-  - `NCBI_API_KEY` (PubMed/PMC)
-  - *Note*: The codebase currently contains fallback hardcoded keys. Prefer using environment variables.
+### Backend (`/`)
+- **Entry Point**: `backend_complete.py` (FastAPI app).
+- **Core Logic**: `research_pipeline.py` (Standalone AI pipeline, lazy-loaded by backend).
+- **Database**: `database.py` (SQLAlchemy models: `User`, `Conversation`, `Message`, `OTPCode`).
+- **Auth**: `auth.py` (JWT handling, Gmail SMTP for OTPs).
+- **Data Persistence**: SQLite (`cortx_ai.db`).
 
-## Coding Conventions & Patterns
-- **Colab Origin**: The code structure reflects a Google Colab export (e.g., `!pip install` comments, cell markers). Maintain compatibility where possible.
-- **Error Handling**: 
-  - Use "soft" failures for metadata fetching (log warning, continue).
-  - Use "hard" safety nets (catch-all `Exception`) inside loops to ensure one bad record doesn't stop the batch.
-- **Data Normalization**:
-  - Use `normalize_title_for_match` for fuzzy matching.
-  - `parse_pubdate` handles various XML date formats.
-- **Logging**:
-  - Session logs are saved as JSON in `research_logs/`.
-  - Log format: `{"metadata": {...}, "turns": [...]}`.
+### Frontend (`/frontend`)
+- **Framework**: React 19 + Vite.
+- **Styling**: Tailwind CSS 4.
+- **State**: Context API (`AuthContext`, `ChatContext`).
+- **Routing**: React Router 7.
+- **API Client**: Axios (`src/config/api.ts`).
+
+### AI Pipeline (`research_pipeline.py`)
+- **Gemini 2.0 Flash**: Primary model for answering queries with web grounding.
+- **DeepSeek R1**: Summarizes conversation context via OpenRouter.
+- **Metadata Fetching**: `fetch_metadata(id_list)` handles PMC/PMID lookups.
+- **Journal Metrics**: `get_journal_metrics` uses fuzzy matching against `scimagojr 2024.csv`.
 
 ## Critical Workflows
-- **Running the Pipeline**: `python research_pipeline.py`
-- **Adding Citations**: `add_citations` injects markdown links `[n](url)` into the Gemini response based on grounding metadata.
-- **Sanitization**: `sanitize_response` removes meta-language (e.g., "As an AI...") from the output.
+
+### Running the Application
+1. **Backend**:
+   ```bash
+   # Activate environment (conda activate marrowlogue)
+   python backend_complete.py
+   # Runs on http://localhost:8000
+   ```
+2. **Frontend**:
+   ```bash
+   cd frontend
+   npm run dev
+   # Runs on http://localhost:5173
+   ```
+
+### Authentication Flow
+1. User requests OTP -> `send_otp_email` (Gmail SMTP).
+2. User verifies OTP -> Backend issues JWT (valid 30 days).
+3. Frontend stores JWT -> Included in `Authorization: Bearer <token>` header.
+
+## Coding Conventions & Patterns
+
+### Python (Backend)
+- **Lazy Loading**: Import heavy AI modules (Gemini, Pipeline) *inside* functions or lazily to speed up startup.
+- **Error Handling**: 
+  - Use "soft" failures for metadata fetching (log warning, continue).
+  - Wrap external API calls in `try-except` blocks.
+- **Environment Variables**: Use `os.getenv` with `load_dotenv(override=True)`.
+- **Type Hinting**: Use `typing.Optional`, `typing.List`, `pydantic.BaseModel`.
+
+### TypeScript (Frontend)
+- **Strict Typing**: Define interfaces for all API responses (e.g., `User`, `Message`).
+- **Components**: Functional components with typed props.
+- **Tailwind**: Use utility classes; avoid custom CSS files where possible.
+
+### Research Pipeline Specifics
+- **Citations**: Inject markdown links `[n](url)` into Gemini responses.
+- **Sanitization**: `sanitize_response` removes meta-language ("As an AI...").
+- **Logging**: Save session logs to `research_logs/` as JSON: `{"metadata": {...}, "turns": [...]}`.
+- **Journal Matching**: Use `rapidfuzz` for robust name matching against SCImago data.
+
+## Key Files
+- `backend_complete.py`: API routes and orchestration.
+- `research_pipeline.py`: The "brain" - AI logic and external API integration.
+- `auth.py`: Security logic (OTP, JWT).
+- `database.py`: Schema definitions.
+- `frontend/src/config/api.ts`: API configuration.
