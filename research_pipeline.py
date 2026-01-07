@@ -704,6 +704,76 @@ def get_reference_url(metadata):
     return None
 
 
+def remove_duplicate_citations(text: str) -> str:
+    """
+    Remove duplicate citations within each citation cluster.
+    Examples: 
+    - [[1]][[1]][[1]] -> [[1]]
+    - [[7]][[3]][[1]][[3]][[7]][[1]] -> [[7]][[3]][[1]]
+    - Text [[1]][[2]] more text [[1]][[3]] -> keeps both [[1]] (different clusters)
+    
+    Args:
+        text: Text with citation links
+    
+    Returns:
+        str: Text with deduplicated citations within each cluster
+    """
+    import re
+    
+    # Pattern to match citation links: [[N]](url)
+    citation_pattern = r'\[\[(\d+)\]\]\(([^)]+)\)'
+    
+    # Find all citation clusters (consecutive citations)
+    def find_citation_clusters(text):
+        """Find groups of consecutive citations"""
+        matches = list(re.finditer(citation_pattern, text))
+        if not matches:
+            return []
+        
+        clusters = []
+        current_cluster = [matches[0]]
+        
+        for i in range(1, len(matches)):
+            # Check if this citation is right after the previous one
+            if matches[i].start() == current_cluster[-1].end():
+                current_cluster.append(matches[i])
+            else:
+                clusters.append(current_cluster)
+                current_cluster = [matches[i]]
+        
+        # Don't forget the last cluster
+        clusters.append(current_cluster)
+        return clusters
+    
+    clusters = find_citation_clusters(text)
+    
+    # Process clusters in reverse order to avoid index shifting
+    for cluster in reversed(clusters):
+        if len(cluster) <= 1:
+            continue
+        
+        # Track seen citations by (number, url) and indices to remove
+        seen = {}
+        remove_indices = []
+        
+        for match in cluster:
+            num = match.group(1)
+            url = match.group(2)
+            key = (num, url)
+            
+            if key in seen:
+                # Duplicate - mark for removal
+                remove_indices.append(match)
+            else:
+                seen[key] = match
+        
+        # Remove duplicates in reverse order
+        for match in reversed(remove_indices):
+            text = text[:match.start()] + text[match.end():]
+    
+    return text
+
+
 def add_citations_with_doi_mapping(response, vertex_to_citation_map):
     """
     Add citations using proper citation numbers and DOI URLs.
@@ -768,6 +838,9 @@ def add_citations_with_doi_mapping(response, vertex_to_citation_map):
                     
                     citation_string = "".join(citation_links)  # No comma, just [[1]][[2]]
                     text = text[:insert_pos] + citation_string + text[insert_pos:]
+        
+        # Remove consecutive duplicate citations
+        text = remove_duplicate_citations(text)
         
         return text
         
