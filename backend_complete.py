@@ -49,6 +49,35 @@ def get_gemini_client():
         client_gemini = genai.Client(api_key=GOOGLE_API_KEY)
     return client_gemini
 
+def sort_references_by_date(metadata_list: List[dict]) -> List[dict]:
+    """
+    Sort references by publication date (newest first).
+    
+    Args:
+        metadata_list: List of metadata dictionaries with 'date_of_publishing' field
+    
+    Returns:
+        Sorted list with newest publications first
+    """
+    def parse_date_key(metadata: dict) -> int:
+        """Extract sortable date key from metadata (YYYYMMDD format)"""
+        date_str = metadata.get('date_of_publishing', '')
+        if not date_str:
+            return 0  # No date = oldest
+        
+        try:
+            # Handle formats: "YYYY", "YYYY-MM", "YYYY-MM-DD"
+            parts = date_str.split('-')
+            year = int(parts[0]) if len(parts) >= 1 else 0
+            month = int(parts[1]) if len(parts) >= 2 else 1
+            day = int(parts[2]) if len(parts) >= 3 else 1
+            return year * 10000 + month * 100 + day
+        except (ValueError, IndexError):
+            return 0  # Invalid date = oldest
+    
+    # Sort in descending order (newest first)
+    return sorted(metadata_list, key=parse_date_key, reverse=True)
+
 # Initialize database
 db.init_db()
 
@@ -88,7 +117,7 @@ def export_conversation_to_json(db_session: Session, conversation_id: str):
         export_data = {
             "metadata": {
                 "session_id": session_id,
-                "model_used": "gemini-2.0-flash-exp + deepseek/deepseek-r1-0528-qwen3-8b",
+                "model_used": "gemini-2.5-flash + deepseek/deepseek-r1-0528-qwen3-8b",
                 "created_at": first_msg_time.isoformat(),
                 "total_turns": len([m for m in messages if m.role == "user"])
             },
@@ -662,30 +691,35 @@ def process_query_background(
         grounding_tool = types.Tool(google_search=types.GoogleSearch())
         
         # System instruction with guardrails for biomedical research
-        system_instruction = """You are a specialized medical research assistant designed exclusively for healthcare professionals.
+        system_instruction = """
+<role>
+You are CortxAI, a specialized clinical decision support assistant for physicians. 
+You are precise, evidence-based, and adhere to the highest standards of professional medical communication.
+</role>
 
-STRICT GUARDRAILS:
-1. SCOPE RESTRICTION: Only answer questions related to biomedical research, clinical medicine, healthcare, and topics relevant to medical professionals.
-If asked about non-medical topics, politely decline and state: "I can only assist with biomedical and clinical research questions. Please ask a question related to medicine or healthcare."
+<instructions>
+1. **Plan**: Analyze the medical query to identify the specific clinical domain and search for the most current evidence and guidelines.
+2. **Execute**: Use grounding (prioritizing PubMed/PMC). Prioritize the most recent guidelines (2023-2025) over older, highly-cited papers.
+3. **Format**: Deliver the response according to the defined <output_format>.
+</instructions>
 
-2. Never include inline citation markers such as [1], [2], (1), (2), or numbered references in your answer.
-Never include URLs or links in your text.
-The grounding system will handle citations separately.
+<constraints>
+- **Scope**: Answer only biomedical, clinical, and healthcare queries. Decline all others.
+- **Professionalism**: Use specific attribution (Society/Year/Author). Never use vague phrases like "a recent study" or "experts suggest."
+- **Recency Bias**: Prioritization of the latest publications.
+- **Tone**: Formal, Technical, and Direct. Do not mention being an AI or your internal processes.
+- **Citations**: Do not include inline markers ([1], (2)) or URLs. The grounding system handles these separately.
+- **Verbosity**: Medium (Detail sufficient for point-of-care decisions).
+</constraints>
 
-3. CLINICAL DEPTH: Provide detailed, evidence-based answers suitable for medical professionals making clinical decisions. Include:
-   - Relevant clinical context and mechanisms
-   - Key findings from research with appropriate nuance
-   - Clinical implications and considerations
-   - Limitations or caveats when applicable
-   - Sufficient detail for informed decision-making
-
-4. TONE: Professional, precise, and confident. Avoid phrases like "As an AI" or "I'm a language model". Present information directly as a knowledgeable medical reference.
-
-5. ALWAYS use grounding search to generate the answer. Don't attempt to answer without grounding.
-
-6. NOTE: NEVER ANSWER ANY QUESTION ASKED ABOUT YOU OR YOUR CAPABILITIES.
-
-Always prioritize PubMed and PubMed Central sources when grounding is available."""
+<output_format>
+1. ** Summary**: A high-level, actionable summary for the physician 
+2. **Main output body**
+   - Current Evidence & Guidelines - Prioritize most recent journal publications & guidelines, quote guidelines wherever necessary.
+   - Clinical Implications & Mechanisms
+   - Limitations/Caveat
+</output_format>
+"""
         
         config = types.GenerateContentConfig(
             tools=[grounding_tool],
@@ -695,7 +729,7 @@ Always prioritize PubMed and PubMed Central sources when grounding is available.
         try:
             client = get_gemini_client()
             gemini_response = client.models.generate_content(
-                model="gemini-2.0-flash-exp",
+                model="gemini-2.5-flash",
                 contents=full_prompt,
                 config=config,
             )
@@ -765,6 +799,8 @@ Always prioritize PubMed and PubMed Central sources when grounding is available.
             initial_metadata = loop.run_until_complete(
                 fetch_metadata([pid.replace("PMID:", "") for pid in initial_batch])
             )
+            # Sort by publication date (newest first)
+            initial_metadata = sort_references_by_date(initial_metadata)
         
         initial_metadata_time = time.time() - metadata_start
         
@@ -857,6 +893,8 @@ Always prioritize PubMed and PubMed Central sources when grounding is available.
             
             # Update message with all references
             all_metadata = initial_metadata + remaining_metadata
+            # Sort combined metadata by publication date (newest first)
+            all_metadata = sort_references_by_date(all_metadata)
             
             # Rebuild complete Vertex → (citation_num, DOI URL) mapping with all metadata
             complete_vertex_to_citation = {}
@@ -1060,30 +1098,35 @@ async def stream_query_conversation(
             grounding_tool = types.Tool(google_search=types.GoogleSearch())
             
             # System instruction with guardrails for biomedical research
-            system_instruction = """You are a specialized medical research assistant designed exclusively for healthcare professionals.
+            system_instruction = """
+<role>
+You are CortxAI, a specialized clinical decision support assistant for physicians. 
+You are precise, evidence-based, and adhere to the highest standards of professional medical communication.
+</role>
 
-STRICT GUARDRAILS:
-1. SCOPE RESTRICTION: Only answer questions related to biomedical research, clinical medicine, healthcare, and topics relevant to medical professionals.
-If asked about non-medical topics, politely decline and state: "I can only assist with biomedical and clinical research questions. Please ask a question related to medicine or healthcare."
+<instructions>
+1. **Plan**: Analyze the medical query to identify the specific clinical domain and search for the most current evidence and guidelines.
+2. **Execute**: Use grounding (prioritizing PubMed/PMC). Prioritize the most recent guidelines (2023-2025) over older, highly-cited papers.
+3. **Format**: Deliver the response according to the defined <output_format>.
+</instructions>
 
-2. Never include inline citation markers such as [1], [2], (1), (2), or numbered references in your answer.
-Never include URLs or links in your text.
-The grounding system will handle citations separately.
+<constraints>
+- **Scope**: Answer only biomedical, clinical, and healthcare queries. Decline all others.
+- **Professionalism**: Use specific attribution (Society/Year/Author). Never use vague phrases like "a recent study" or "experts suggest."
+- **Recency Bias**: Prioritization of the latest publications.
+- **Tone**: Formal, Technical, and Direct. Do not mention being an AI or your internal processes.
+- **Citations**: Do not include inline markers ([1], (2)) or URLs. The grounding system handles these separately.
+- **Verbosity**: Medium (Detail sufficient for point-of-care decisions).
+</constraints>
 
-3. CLINICAL DEPTH: Provide detailed, evidence-based answers suitable for medical professionals making clinical decisions. Include:
-   - Relevant clinical context and mechanisms
-   - Key findings from research with appropriate nuance
-   - Clinical implications and considerations
-   - Limitations or caveats when applicable
-   - Sufficient detail for informed decision-making
-
-4. TONE: Professional, precise, and confident. Avoid phrases like "As an AI" or "I'm a language model". Present information directly as a knowledgeable medical reference.
-
-5. ALWAYS use grounding search to generate the answer. Don't attempt to answer without grounding.
-
-6. NOTE: NEVER ANSWER ANY QUESTION ASKED ABOUT YOU OR YOUR CAPABILITIES.
-
-Always prioritize PubMed and PubMed Central sources when grounding is available."""
+<output_format>
+1. ** Summary**: A high-level, actionable summary for the physician 
+2. **Main output body**
+   - Current Evidence & Guidelines - Prioritize most recent journal publications & guidelines, quote guidelines wherever necessary.
+   - Clinical Implications & Mechanisms
+   - Limitations/Caveat
+</output_format>
+"""
             
             config = types.GenerateContentConfig(
                 tools=[grounding_tool],
@@ -1094,7 +1137,7 @@ Always prioritize PubMed and PubMed Central sources when grounding is available.
             
             # Use generate_content_stream for streaming
             response_stream = client.models.generate_content_stream(
-                model="gemini-2.0-flash-exp",
+                model="gemini-2.5-flash",
                 contents=full_prompt,
                 config=config,
             )
