@@ -36,8 +36,6 @@ const Signup: React.FC = () => {
     license_number: '',
     specialty: ''
   });
-  const [customSpecialty, setCustomSpecialty] = useState('');
-  const [showCustomInput, setShowCustomInput] = useState(false);
   const [loading, setLoading] = useState(false);
   const [otp, setOtp] = useState('');
   const [otpSent, setOtpSent] = useState(false);
@@ -58,19 +56,7 @@ const Signup: React.FC = () => {
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const { name, value } = e.target;
-    
-    if (name === 'specialty') {
-      if (value === 'Other') {
-        setShowCustomInput(true);
-        setFormData(prev => ({ ...prev, [name]: '' }));
-      } else {
-        setShowCustomInput(false);
-        setCustomSpecialty('');
-        setFormData(prev => ({ ...prev, [name]: value }));
-      }
-    } else {
-      setFormData(prev => ({ ...prev, [name]: value }));
-    }
+    setFormData(prev => ({ ...prev, [name]: value }));
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -79,12 +65,10 @@ const Signup: React.FC = () => {
     setLoading(true);
 
     try {
-      const finalSpecialty = showCustomInput && customSpecialty.trim() ? customSpecialty.trim() : formData.specialty;
-      
       const signupData = {
         full_name: `${formData.first_name} ${formData.last_name}`.trim(),
         email: formData.email,
-        specialty: finalSpecialty,
+        specialty: formData.specialty,
         license_number: formData.license_number,
         years_of_experience: 0,
         institution: '',
@@ -300,10 +284,10 @@ const Signup: React.FC = () => {
               <select
                 id="specialty"
                 name="specialty"
-                value={showCustomInput ? 'Other' : formData.specialty}
+                value={formData.specialty}
                 onChange={handleChange}
                 className="input-field"
-                required={!showCustomInput}
+                required
                 style={{ WebkitAppearance: 'none', MozAppearance: 'none', appearance: 'none' }}
               >
                 <option value="">Select your specialty</option>
@@ -313,20 +297,6 @@ const Signup: React.FC = () => {
                   </option>
                 ))}
               </select>
-              
-              {showCustomInput && (
-                <input
-                  type="text"
-                  value={customSpecialty}
-                  onChange={(e) => setCustomSpecialty(e.target.value)}
-                  className="input-field mt-2"
-                  placeholder="Enter your specialty"
-                  autoComplete="off"
-                  autoCapitalize="words"
-                  required
-                  style={{ WebkitAppearance: 'none', MozAppearance: 'none', appearance: 'none' }}
-                />
-              )}
             </div>
 
             <button
