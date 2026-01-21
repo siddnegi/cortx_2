@@ -684,8 +684,8 @@ You are precise, evidence-based, and adhere to the highest standards of professi
 </constraints>
 
 <output_format>
-1. **Summary**: A high-level, actionable summary for the physician 
-2. <Main output body>: Detailed answer with clinical insights, mechanisms, and guidelines.
+1. Start with a high-level, actionable summary for the physician 
+2. Followed by a detailed answer with clinical insights, mechanisms, and guidelines.
 </output_format>
 """
         
@@ -1084,8 +1084,8 @@ You are precise, evidence-based, and adhere to the highest standards of professi
 </constraints>
 
 <output_format>
-1. ** Summary**: A high-level, actionable summary for the physician 
-2. <Main output body>: Detailed answer with clinical insights, mechanisms, and guidelines.
+1. Start with a high-level, actionable summary for the physician 
+2. Followed by a detailed answer with clinical insights, mechanisms, and guidelines.
 </output_format>
 """
             
