@@ -255,6 +255,71 @@ def calculate_percentage_change(current: float, previous: float) -> float:
         return 100.0 if current > 0 else 0.0
     return ((current - previous) / previous) * 100
 
+def get_daily_active_users() -> pd.DataFrame:
+    """Get users who ran queries on each day"""
+    query = f"""
+    SELECT 
+        DATE(m.created_at) as date,
+        u.full_name,
+        u.email,
+        u.specialty,
+        COUNT(*) as query_count
+    FROM messages m
+    JOIN conversations c ON m.conversation_id = c.id
+    JOIN users u ON c.user_id = u.id
+    WHERE m.role = 'user'
+    AND u.email NOT IN ({get_ignore_placeholders()})
+    GROUP BY DATE(m.created_at), u.id, u.full_name, u.email, u.specialty
+    ORDER BY date DESC, query_count DESC
+    """
+    return execute_query(query, tuple(IGNORE_LIST))
+
+def get_user_wise_usage() -> pd.DataFrame:
+    """Get comprehensive user-wise usage statistics"""
+    query = f"""
+    SELECT 
+        u.full_name,
+        u.email,
+        u.specialty,
+        DATE(u.created_at) as signup_date,
+        DATE(u.last_login) as last_active,
+        COUNT(DISTINCT c.id) as total_conversations,
+        COUNT(DISTINCT CASE WHEN m.role = 'user' THEN m.id END) as total_queries,
+        COUNT(DISTINCT DATE(m.created_at)) as active_days,
+        MIN(DATE(m.created_at)) as first_query_date,
+        MAX(DATE(m.created_at)) as last_query_date,
+        ROUND(AVG(CASE WHEN m.role = 'user' THEN 1.0 ELSE 0 END) 
+            OVER (PARTITION BY u.id ORDER BY DATE(m.created_at) 
+            ROWS BETWEEN 6 PRECEDING AND CURRENT ROW), 2) as avg_daily_queries_7d
+    FROM users u
+    LEFT JOIN conversations c ON u.id = c.user_id
+    LEFT JOIN messages m ON c.id = m.conversation_id
+    WHERE u.email NOT IN ({get_ignore_placeholders()})
+    GROUP BY u.id, u.full_name, u.email, u.specialty, u.created_at, u.last_login
+    HAVING total_queries > 0
+    ORDER BY total_queries DESC
+    """
+    return execute_query(query, tuple(IGNORE_LIST))
+
+def get_user_query_timeline() -> pd.DataFrame:
+    """Get query timeline for each user (heatmap data)"""
+    query = f"""
+    SELECT 
+        u.full_name,
+        u.email,
+        DATE(m.created_at) as date,
+        COUNT(*) as queries
+    FROM messages m
+    JOIN conversations c ON m.conversation_id = c.id
+    JOIN users u ON c.user_id = u.id
+    WHERE m.role = 'user'
+    AND u.email NOT IN ({get_ignore_placeholders()})
+    AND DATE(m.created_at) >= DATE('now', '-30 days')
+    GROUP BY u.id, u.full_name, u.email, DATE(m.created_at)
+    ORDER BY date DESC, queries DESC
+    """
+    return execute_query(query, tuple(IGNORE_LIST))
+
 # =============================
 # DASHBOARD LAYOUT
 # =============================
@@ -689,6 +754,219 @@ if not session_stats.empty:
         color_continuous_scale='Sunset'
     )
     st.plotly_chart(fig, use_container_width=True)
+
+st.markdown("---")
+
+# =============================
+# DAILY ACTIVE USERS
+# =============================
+
+st.header("📅 Daily Active Users")
+
+daily_active_users = get_daily_active_users()
+
+if not daily_active_users.empty:
+    # Date selector
+    available_dates = sorted(daily_active_users['date'].unique(), reverse=True)
+    selected_date = st.selectbox(
+        "Select Date",
+        options=available_dates,
+        format_func=lambda x: pd.to_datetime(x).strftime('%Y-%m-%d (%A)')
+    )
+    
+    # Filter data for selected date
+    date_users = daily_active_users[daily_active_users['date'] == selected_date]
+    
+    col1, col2, col3 = st.columns(3)
+    
+    with col1:
+        st.metric("Active Users", len(date_users))
+    
+    with col2:
+        st.metric("Total Queries", int(date_users['query_count'].sum()))
+    
+    with col3:
+        avg_queries = date_users['query_count'].mean()
+        st.metric("Avg Queries/User", f"{avg_queries:.1f}")
+    
+    # User activity table for selected date
+    st.subheader(f"Users Active on {pd.to_datetime(selected_date).strftime('%Y-%m-%d')}")
+    
+    display_daily = date_users[['full_name', 'email', 'specialty', 'query_count']].copy()
+    display_daily.columns = ['Name', 'Email', 'Specialty', 'Queries']
+    display_daily = display_daily.sort_values('Queries', ascending=False).reset_index(drop=True)
+    
+    st.dataframe(
+        display_daily,
+        hide_index=True,
+        use_container_width=True,
+        height=400
+    )
+    
+    # Last 7 days overview
+    st.subheader("Last 7 Days User Activity Trend")
+    
+    last_7_days = daily_active_users[daily_active_users['date'].isin(available_dates[:7])]
+    daily_user_counts = last_7_days.groupby('date').agg({
+        'email': 'nunique',
+        'query_count': 'sum'
+    }).reset_index()
+    daily_user_counts.columns = ['date', 'unique_users', 'total_queries']
+    daily_user_counts = daily_user_counts.sort_values('date')
+    
+    fig = go.Figure()
+    fig.add_trace(go.Bar(
+        x=daily_user_counts['date'],
+        y=daily_user_counts['unique_users'],
+        name='Active Users',
+        marker_color='lightblue'
+    ))
+    fig.add_trace(go.Scatter(
+        x=daily_user_counts['date'],
+        y=daily_user_counts['total_queries'],
+        name='Total Queries',
+        yaxis='y2',
+        line=dict(color='orange', width=2)
+    ))
+    fig.update_layout(
+        title='Daily Active Users vs Query Volume',
+        xaxis_title='Date',
+        yaxis_title='Active Users',
+        yaxis2=dict(
+            title='Total Queries',
+            overlaying='y',
+            side='right'
+        ),
+        hovermode='x unified'
+    )
+    st.plotly_chart(fig, use_container_width=True)
+else:
+    st.info("No daily user activity data available")
+
+st.markdown("---")
+
+# =============================
+# USER-WISE USAGE ANALYSIS
+# =============================
+
+st.header("👤 User-Wise Usage Analysis")
+
+user_wise_usage = get_user_wise_usage()
+
+if not user_wise_usage.empty:
+    # Summary metrics
+    col1, col2, col3, col4 = st.columns(4)
+    
+    with col1:
+        power_users = len(user_wise_usage[user_wise_usage['total_queries'] >= 50])
+        st.metric("Power Users (50+ queries)", power_users)
+    
+    with col2:
+        regular_users = len(user_wise_usage[(user_wise_usage['total_queries'] >= 10) & (user_wise_usage['total_queries'] < 50)])
+        st.metric("Regular Users (10-49 queries)", regular_users)
+    
+    with col3:
+        casual_users = len(user_wise_usage[user_wise_usage['total_queries'] < 10])
+        st.metric("Casual Users (<10 queries)", casual_users)
+    
+    with col4:
+        avg_queries_per_user = user_wise_usage['total_queries'].mean()
+        st.metric("Avg Queries/User", f"{avg_queries_per_user:.1f}")
+    
+    # User segmentation pie chart
+    st.subheader("User Engagement Segmentation")
+    
+    def categorize_user(queries):
+        if queries >= 50:
+            return 'Power Users (50+)'
+        elif queries >= 10:
+            return 'Regular Users (10-49)'
+        else:
+            return 'Casual Users (<10)'
+    
+    user_wise_usage['segment'] = user_wise_usage['total_queries'].apply(categorize_user)
+    segment_counts = user_wise_usage['segment'].value_counts()
+    
+    fig = px.pie(
+        values=segment_counts.values,
+        names=segment_counts.index,
+        title='User Distribution by Engagement Level',
+        color_discrete_sequence=['#00cc96', '#636EFA', '#FFA15A']
+    )
+    st.plotly_chart(fig, use_container_width=True)
+    
+    # Top users table
+    st.subheader("Top Users by Query Count")
+    
+    top_users = user_wise_usage.head(20).copy()
+    display_top = top_users[[
+        'full_name', 'email', 'specialty', 'total_queries', 
+        'total_conversations', 'active_days', 'last_query_date'
+    ]]
+    display_top.columns = [
+        'Name', 'Email', 'Specialty', 'Total Queries',
+        'Conversations', 'Active Days', 'Last Active'
+    ]
+    
+    st.dataframe(
+        display_top,
+        hide_index=True,
+        use_container_width=True,
+        height=500
+    )
+    
+    # Query distribution histogram
+    st.subheader("Query Count Distribution")
+    
+    fig = px.histogram(
+        user_wise_usage,
+        x='total_queries',
+        nbins=50,
+        title='Distribution of Queries per User',
+        labels={'total_queries': 'Number of Queries', 'count': 'Number of Users'},
+        color_discrete_sequence=['#636EFA']
+    )
+    fig.update_layout(xaxis_title='Queries per User', yaxis_title='Number of Users')
+    st.plotly_chart(fig, use_container_width=True)
+    
+    # User activity heatmap (last 30 days)
+    st.subheader("User Activity Heatmap (Last 30 Days)")
+    
+    user_timeline = get_user_query_timeline()
+    
+    if not user_timeline.empty:
+        # Pivot for heatmap
+        heatmap_data = user_timeline.pivot_table(
+            index='full_name',
+            columns='date',
+            values='queries',
+            fill_value=0
+        )
+        
+        # Show only top 20 most active users for readability
+        top_20_users = user_wise_usage.head(20)['full_name'].tolist()
+        heatmap_data = heatmap_data[heatmap_data.index.isin(top_20_users)]
+        
+        fig = px.imshow(
+            heatmap_data,
+            labels=dict(x="Date", y="User", color="Queries"),
+            aspect="auto",
+            color_continuous_scale='YlOrRd',
+            title='Top 20 Users - Daily Query Activity'
+        )
+        fig.update_xaxes(side="bottom")
+        st.plotly_chart(fig, use_container_width=True)
+    
+    # Download user-wise data
+    csv = user_wise_usage.to_csv(index=False)
+    st.download_button(
+        label="📥 Download User-Wise Usage Data as CSV",
+        data=csv,
+        file_name=f"cortx_user_usage_{datetime.now().strftime('%Y%m%d')}.csv",
+        mime="text/csv"
+    )
+else:
+    st.info("No user usage data available")
 
 st.markdown("---")
 
