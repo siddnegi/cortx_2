@@ -423,7 +423,7 @@ const Chat: React.FC = () => {
   return (
     <>
       <Header />
-      <div className="flex h-screen bg-gray-50 pt-14 sm:pt-16 overflow-x-hidden max-w-full" style={{ height: '100dvh' }}>
+      <div className="flex h-screen bg-gray-50 pt-14 sm:pt-16 max-w-full" style={{ height: '100dvh' }}>
         {/* Sidebar */}
         <Sidebar
           conversations={conversations}
@@ -438,7 +438,7 @@ const Chat: React.FC = () => {
         />
 
         {/* Main Chat Area */}
-        <div className="flex-1 flex flex-col relative overflow-x-hidden max-w-full min-w-0">
+        <div className="flex-1 flex flex-col relative overflow-hidden max-w-full min-w-0">
           {/* Mobile Menu Button - Only show when sidebar is closed */}
           {!sidebarOpen && (
             <button

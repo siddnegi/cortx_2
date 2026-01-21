@@ -1,5 +1,5 @@
 """
-Complete FastAPI Backend for CortxAI with Authentication
+Complete FastAPI Backend for CortX with Authentication
 """
 
 from fastapi import FastAPI, HTTPException, Depends, Header, BackgroundTasks
@@ -664,7 +664,7 @@ def process_query_background(
         # System instruction with guardrails for biomedical research
         system_instruction = """
 <role>
-You are CortxAI, a specialized clinical decision support assistant for physicians. 
+You are CortX, a specialized clinical decision support assistant for physicians. 
 You are precise, evidence-based, and adhere to the highest standards of professional medical communication.
 </role>
 
@@ -684,11 +684,8 @@ You are precise, evidence-based, and adhere to the highest standards of professi
 </constraints>
 
 <output_format>
-1. ** Summary**: A high-level, actionable summary for the physician 
-2. **Main output body**
-   - Current Evidence & Guidelines - Prioritize most recent journal publications & guidelines, quote guidelines wherever necessary.
-   - Clinical Implications & Mechanisms
-   - Limitations/Caveat
+1. **Summary**: A high-level, actionable summary for the physician 
+2. <Main output body>: Detailed answer with clinical insights, mechanisms, and guidelines.
 </output_format>
 """
         
@@ -1067,7 +1064,7 @@ async def stream_query_conversation(
             # System instruction with guardrails for biomedical research
             system_instruction = """
 <role>
-You are CortxAI, a specialized clinical decision support assistant for physicians. 
+You are CortX, a specialized clinical decision support assistant for physicians. 
 You are precise, evidence-based, and adhere to the highest standards of professional medical communication.
 </role>
 
@@ -1088,10 +1085,7 @@ You are precise, evidence-based, and adhere to the highest standards of professi
 
 <output_format>
 1. ** Summary**: A high-level, actionable summary for the physician 
-2. **Main output body**
-   - Current Evidence & Guidelines - Prioritize most recent journal publications & guidelines, quote guidelines wherever necessary.
-   - Clinical Implications & Mechanisms
-   - Limitations/Caveat
+2. <Main output body>: Detailed answer with clinical insights, mechanisms, and guidelines.
 </output_format>
 """
             

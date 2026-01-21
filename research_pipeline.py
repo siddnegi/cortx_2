@@ -1187,10 +1187,7 @@ You are precise, evidence-based, and adhere to the highest standards of professi
 
 <output_format>
 1. ** Summary**: A high-level, actionable summary for the physician 
-2. **Main output body**
-   - Current Evidence & Guidelines - Prioritize most recent journal publications & guidelines, quote guidelines wherever necessary.
-   - Clinical Implications & Mechanisms
-   - Limitations/Caveat
+2. <Main output body>: Detailed answer with clinical insights, mechanisms, and guidelines.
 </output_format>
 
 """
