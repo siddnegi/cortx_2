@@ -457,7 +457,7 @@ const Chat: React.FC = () => {
           <div className="max-w-4xl mx-auto space-y-4 sm:space-y-6 w-full">
             {messages.length === 0 ? (
               <div className="flex flex-col items-center justify-center h-full min-h-[60vh] px-4 text-center">
-                <h1 className="text-3xl sm:text-4xl font-semibold text-gray-900 mb-3 animate-fade-in">CortxAI</h1>
+                <h1 className="text-3xl sm:text-4xl font-semibold text-gray-900 mb-3 animate-fade-in">CortX</h1>
                 
               </div>
             ) : (

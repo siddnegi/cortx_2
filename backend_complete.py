@@ -49,35 +49,6 @@ def get_gemini_client():
         client_gemini = genai.Client(api_key=GOOGLE_API_KEY)
     return client_gemini
 
-def sort_references_by_date(metadata_list: List[dict]) -> List[dict]:
-    """
-    Sort references by publication date (newest first).
-    
-    Args:
-        metadata_list: List of metadata dictionaries with 'date_of_publishing' field
-    
-    Returns:
-        Sorted list with newest publications first
-    """
-    def parse_date_key(metadata: dict) -> int:
-        """Extract sortable date key from metadata (YYYYMMDD format)"""
-        date_str = metadata.get('date_of_publishing', '')
-        if not date_str:
-            return 0  # No date = oldest
-        
-        try:
-            # Handle formats: "YYYY", "YYYY-MM", "YYYY-MM-DD"
-            parts = date_str.split('-')
-            year = int(parts[0]) if len(parts) >= 1 else 0
-            month = int(parts[1]) if len(parts) >= 2 else 1
-            day = int(parts[2]) if len(parts) >= 3 else 1
-            return year * 10000 + month * 100 + day
-        except (ValueError, IndexError):
-            return 0  # Invalid date = oldest
-    
-    # Sort in descending order (newest first)
-    return sorted(metadata_list, key=parse_date_key, reverse=True)
-
 # Initialize database
 db.init_db()
 
@@ -799,8 +770,6 @@ You are precise, evidence-based, and adhere to the highest standards of professi
             initial_metadata = loop.run_until_complete(
                 fetch_metadata([pid.replace("PMID:", "") for pid in initial_batch])
             )
-            # Sort by publication date (newest first)
-            initial_metadata = sort_references_by_date(initial_metadata)
         
         initial_metadata_time = time.time() - metadata_start
         
@@ -893,8 +862,6 @@ You are precise, evidence-based, and adhere to the highest standards of professi
             
             # Update message with all references
             all_metadata = initial_metadata + remaining_metadata
-            # Sort combined metadata by publication date (newest first)
-            all_metadata = sort_references_by_date(all_metadata)
             
             # Rebuild complete Vertex → (citation_num, DOI URL) mapping with all metadata
             complete_vertex_to_citation = {}

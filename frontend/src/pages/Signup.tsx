@@ -124,7 +124,7 @@ const Signup: React.FC = () => {
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
               </svg>
             </div>
-            <h2 className="text-2xl font-semibold mb-2">Welcome to CortxAI!</h2>
+            <h2 className="text-2xl font-semibold mb-2">Welcome to CortX!</h2>
             <p className="text-gray-600 mb-4">
               You're all set. Redirecting you to the chat...
             </p>
@@ -146,7 +146,7 @@ const Signup: React.FC = () => {
             <p className="text-sm sm:text-base text-gray-600">
               {otpSent 
                 ? 'Enter the OTP sent to your email to complete registration' 
-                : 'Create a new CortxAI account'}
+                : 'Create a new CortX account'}
             </p>
           </div>
 

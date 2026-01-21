@@ -76,7 +76,7 @@ const Landing: React.FC = () => {
         <div className="max-w-6xl mx-auto px-4 sm:px-6 py-4 sm:py-6 w-full">
           {/* Logo and Title */}
           <div className="text-center mb-8 animate-fade-in">
-          <h1 className="font-semibold mb-4" style={{ fontSize: 'clamp(2rem, 5vw + 1rem, 4rem)' }}>CortxAI</h1>
+          <h1 className="font-semibold mb-4" style={{ fontSize: 'clamp(2rem, 5vw + 1rem, 4rem)' }}>CortX</h1>
           <p className="text-gray-600 max-w-2xl mx-auto" style={{ fontSize: 'clamp(0.875rem, 1vw + 0.5rem, 1rem)' }}>
             AI native clinical decision support for physicians
           </p>
@@ -92,7 +92,7 @@ const Landing: React.FC = () => {
             Sign In to Get Started
           </button>
           <p className="text-xs sm:text-sm text-gray-600 mt-4">
-            New to CortxAI?{' '}
+            New to CortX?{' '}
             <button
               onClick={() => navigate('/signup')}
               className="text-black font-medium hover:underline"

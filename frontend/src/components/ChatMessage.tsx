@@ -156,7 +156,7 @@ const ChatMessage: React.FC<ChatMessageProps> = ({ message }) => {
               )}
             </div>
             <span className="text-sm font-normal text-gray-700">
-              {isUser ? 'You' : 'CortxAI'}
+              {isUser ? 'You' : 'CortX'}
             </span>
           </div>
 
