@@ -236,8 +236,6 @@ MIT License - see LICENSE file for details
 
 ## 👥 Authors
 
-- **Swarsat Kumar** - [@swarsatkn](https://github.com/swarsatkn)
-
 ## 🙏 Acknowledgments
 
 - Google Gemini 2.0 Flash for AI responses
