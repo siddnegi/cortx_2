@@ -247,7 +247,6 @@ MIT License - see LICENSE file for details
 ## 📞 Support
 
 For issues and questions:
-- GitHub Issues: https://github.com/swarsatkn/cortx/issues
 - Email: info.cortxai@gmail.com
 
 ---
