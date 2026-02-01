@@ -43,7 +43,7 @@ export const Colors = {
     overlay: 'rgba(0, 0, 0, 0.5)',
     shadow: 'rgba(0, 0, 0, 0.1)',
     disabled: '#f5f5f5',
-  },
+  }
 };
 
 export const Spacing = {
@@ -135,6 +135,4 @@ export const Layout = {
   containerPadding: Spacing.md,
   headerHeight: 60,
   tabBarHeight: 56,
-    mono: "SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace",
-  },
-});
+};
