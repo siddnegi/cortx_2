@@ -52,5 +52,6 @@ export interface AuthContextType {
   login: (email: string, otp: string) => Promise<void>;
   register: (email: string, fullName: string) => Promise<void>;
   sendOTP: (email: string) => Promise<void>;
+  verifyOTP: (email: string, otp: string) => Promise<void>;
   logout: () => Promise<void>;
 }

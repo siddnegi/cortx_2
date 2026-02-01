@@ -84,6 +84,33 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const verifyOTP = async (email: string, otp: string) => {
+    try {
+      // TODO: Replace with actual API call
+      // const response = await verifyOTPRequest(email, otp);
+      
+      // Mock response for now
+      const mockToken = 'mock_token_' + Date.now();
+      const mockUser: User = {
+        id: '1',
+        email,
+        full_name: 'Test User',
+        created_at: new Date().toISOString(),
+      };
+
+      await SecureStore.setItemAsync(TOKEN_KEY, mockToken);
+      await SecureStore.setItemAsync(USER_KEY, JSON.stringify(mockUser));
+      
+      setToken(mockToken);
+      setUser(mockUser);
+      
+      console.log('OTP verified for:', email);
+    } catch (error) {
+      console.error('Verify OTP error:', error);
+      throw error;
+    }
+  };
+
   const logout = async () => {
     try {
       await Promise.all([
@@ -107,6 +134,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     login,
     register,
     sendOTP,
+    verifyOTP,
     logout,
   };
 

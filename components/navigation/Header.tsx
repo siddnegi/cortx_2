@@ -3,6 +3,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { DrawerActions } from '@react-navigation/native';
 import { useNavigation } from '@react-navigation/native';
+import { useAuth } from '@/contexts/AuthContext';
 
 interface HeaderProps {
   showMenu?: boolean;
@@ -12,13 +13,23 @@ interface HeaderProps {
 export function Header({ showMenu = false, showProfile = false }: HeaderProps) {
   const router = useRouter();
   const navigation = useNavigation();
+  const { user, logout } = useAuth();
 
   const handleMenuPress = () => {
     navigation.dispatch(DrawerActions.openDrawer());
   };
 
-  const handleProfilePress = () => {
-    router.push('/(main)/profile');
+  const handleLogoutPress = async () => {
+    await logout();
+    router.replace('/(auth)/landing');
+  };
+
+  const handleLogoPress = () => {
+    if (user) {
+      router.push('/(main)/chat');
+    } else {
+      router.push('/(auth)/landing');
+    }
   };
 
   return (
@@ -31,12 +42,14 @@ export function Header({ showMenu = false, showProfile = false }: HeaderProps) {
         )}
       </View>
 
-      <Text style={styles.logo}>CortX</Text>
+      <TouchableOpacity onPress={handleLogoPress} activeOpacity={0.7}>
+        <Text style={styles.logo}>CortX</Text>
+      </TouchableOpacity>
 
       <View style={styles.rightSection}>
         {showProfile && (
-          <TouchableOpacity onPress={handleProfilePress} style={styles.iconButton}>
-            <Ionicons name="person-circle-outline" size={24} color="#000000" />
+          <TouchableOpacity onPress={handleLogoutPress} style={styles.iconButton}>
+            <Ionicons name="log-out-outline" size={24} color="#000000" />
           </TouchableOpacity>
         )}
       </View>

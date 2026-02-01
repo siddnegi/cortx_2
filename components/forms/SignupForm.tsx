@@ -7,9 +7,9 @@ import { Spacing, Typography, Colors } from '@/constants/theme';
 export interface SignupFormData {
   email: string;
   fullName: string;
-  specialty?: string;
-  institution?: string;
-  hearAboutUs?: string;
+  specialty: string;
+  medicalCouncilNumber: string;
+  hearAboutUs: string;
   attestLicensed: boolean;
   acceptTerms: boolean;
 }
@@ -43,7 +43,7 @@ const SPECIALTY_OPTIONS: DropdownOption[] = [
 ];
 
 const HEAR_ABOUT_US_OPTIONS: DropdownOption[] = [
-  { label: 'From a colleague', value: 'colleague' },
+  { label: 'From a physician friend / colleague', value: 'colleague' },
   { label: 'Instagram', value: 'instagram' },
   { label: 'LinkedIn', value: 'linkedin' },
   { label: 'Twitter/X', value: 'twitter' },
@@ -58,7 +58,7 @@ export function SignupForm({ onSubmit, onLoginPress, loading = false }: SignupFo
   const [email, setEmail] = useState('');
   const [fullName, setFullName] = useState('');
   const [specialty, setSpecialty] = useState('');
-  const [institution, setInstitution] = useState('');
+  const [medicalCouncilNumber, setMedicalCouncilNumber] = useState('');
   const [hearAboutUs, setHearAboutUs] = useState('');
   const [attestLicensed, setAttestLicensed] = useState(false);
   const [acceptTerms, setAcceptTerms] = useState(false);
@@ -84,6 +84,18 @@ export function SignupForm({ onSubmit, onLoginPress, loading = false }: SignupFo
       newErrors.email = 'Please enter a valid email address';
     }
 
+    if (!specialty) {
+      newErrors.specialty = 'Specialty is required';
+    }
+
+    if (!medicalCouncilNumber.trim()) {
+      newErrors.medicalCouncilNumber = 'Medical Council Number is required';
+    }
+
+    if (!hearAboutUs) {
+      newErrors.hearAboutUs = 'Please let us know how you heard about us';
+    }
+
     if (!attestLicensed) {
       newErrors.attestation = 'You must attest that you are a licensed healthcare professional';
     }
@@ -101,9 +113,9 @@ export function SignupForm({ onSubmit, onLoginPress, loading = false }: SignupFo
       onSubmit({
         email: email.trim().toLowerCase(),
         fullName: fullName.trim(),
-        specialty: specialty || undefined,
-        institution: institution.trim() || undefined,
-        hearAboutUs: hearAboutUs || undefined,
+        specialty: specialty,
+        medicalCouncilNumber: medicalCouncilNumber.trim(),
+        hearAboutUs: hearAboutUs,
         attestLicensed,
         acceptTerms,
       });
@@ -147,29 +159,47 @@ export function SignupForm({ onSubmit, onLoginPress, loading = false }: SignupFo
       />
 
       <Dropdown
-        label="Specialty (Optional)"
+        label="Specialty"
         placeholder="Select your specialty"
         value={specialty}
         options={SPECIALTY_OPTIONS}
-        onValueChange={setSpecialty}
+        onValueChange={(value) => {
+          setSpecialty(value);
+          setErrors({ ...errors, specialty: undefined });
+        }}
+        error={errors.specialty}
         disabled={loading}
       />
 
+      <View style={styles.warningBox}>
+        <Text style={styles.warningText}>
+          CortX is exclusive and free for licensed healthcare professionals (HCPs). You can start using CortX after signup, meanwhile we verify your credentials in the background.
+        </Text>
+      </View>
+
       <TextInput
-        label="Institution (Optional)"
-        placeholder="e.g., Johns Hopkins Hospital"
-        value={institution}
-        onChangeText={setInstitution}
+        label="Medical Council Number"
+        placeholder="e.g., DMC-123456"
+        value={medicalCouncilNumber}
+        onChangeText={(text) => {
+          setMedicalCouncilNumber(text);
+          setErrors({ ...errors, medicalCouncilNumber: undefined });
+        }}
+        error={errors.medicalCouncilNumber}
         editable={!loading}
-        autoCapitalize="words"
+        autoCapitalize="characters"
       />
 
       <Dropdown
-        label="How did you hear about us? (Optional)"
+        label="How did you hear about us?"
         placeholder="Select an option"
         value={hearAboutUs}
         options={HEAR_ABOUT_US_OPTIONS}
-        onValueChange={setHearAboutUs}
+        onValueChange={(value) => {
+          setHearAboutUs(value);
+          setErrors({ ...errors, hearAboutUs: undefined });
+        }}
+        error={errors.hearAboutUs}
         disabled={loading}
       />
 
@@ -201,7 +231,7 @@ export function SignupForm({ onSubmit, onLoginPress, loading = false }: SignupFo
         title="Send OTP"
         onPress={handleSubmit}
         loading={loading}
-        disabled={!email.trim() || !fullName.trim() || !attestLicensed || !acceptTerms || loading}
+        disabled={!email.trim() || !fullName.trim() || !specialty || !medicalCouncilNumber.trim() || !hearAboutUs || !attestLicensed || !acceptTerms || loading}
         fullWidth
       />
 
@@ -237,6 +267,19 @@ const styles = StyleSheet.create({
   },
   checkboxSection: {
     marginBottom: Spacing.lg,
+  },
+  warningBox: {
+    backgroundColor: Colors.background.secondary,
+    borderLeftWidth: 3,
+    borderLeftColor: Colors.status.warning,
+    padding: Spacing.md,
+    marginBottom: Spacing.md,
+    borderRadius: 4,
+  },
+  warningText: {
+    fontSize: 12,
+    lineHeight: 18,
+    color: Colors.text.primary,
   },
   footer: {
     flexDirection: 'row',

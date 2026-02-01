@@ -88,7 +88,7 @@ export function ProfileEditForm({ user, onSubmit, onCancel, loading = false }: P
 
       <TextInput
         label="Institution"
-        placeholder="e.g., Johns Hopkins Hospital"
+        placeholder="e.g., Apollo Hospital"
         value={institution}
         onChangeText={setInstitution}
         editable={!loading}
