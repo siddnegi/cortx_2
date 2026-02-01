@@ -18,7 +18,7 @@ export function SendButton({ onPress, disabled = false }: SendButtonProps) {
     >
       <Ionicons 
         name="send" 
-        size={20} 
+        size={16} 
         color={disabled ? Colors.text.disabled : Colors.text.inverse} 
       />
     </TouchableOpacity>
