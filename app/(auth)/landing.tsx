@@ -1,3 +1,4 @@
+//first screen the user sees when he downloads the app for the first time
 import { View, Text, SafeAreaView, StyleSheet, Image } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Header } from '@/components/navigation/Header';

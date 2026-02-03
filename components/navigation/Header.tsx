@@ -13,15 +13,14 @@ interface HeaderProps {
 export function Header({ showMenu = false, showProfile = false }: HeaderProps) {
   const router = useRouter();
   const navigation = useNavigation();
-  const { user, logout } = useAuth();
+  const { user, signOut } = useAuth();
 
   const handleMenuPress = () => {
     navigation.dispatch(DrawerActions.openDrawer());
   };
 
-  const handleLogoutPress = async () => {
-    await logout();
-    router.replace('/(auth)/landing');
+  const handleProfilePress = () => {
+    router.push('/(main)/profile');
   };
 
   const handleLogoPress = () => {
@@ -48,7 +47,7 @@ export function Header({ showMenu = false, showProfile = false }: HeaderProps) {
 
       <View style={styles.rightSection}>
         {showProfile && (
-          <TouchableOpacity onPress={handleLogoutPress} style={styles.iconButton}>
+          <TouchableOpacity onPress={signOut} style={styles.iconButton}>
             <Ionicons name="log-out-outline" size={24} color="#000000" />
           </TouchableOpacity>
         )}
@@ -72,7 +71,7 @@ const styles = StyleSheet.create({
         shadowColor: '#000',
         shadowOffset: { width: 0, height: 1 },
         shadowOpacity: 0.1,
-        shadowRadius: 2,
+        shadowRadius: 0,
       },
       android: {
         elevation: 2,
@@ -89,7 +88,7 @@ const styles = StyleSheet.create({
   },
   logo: {
     fontSize: 24,
-    fontWeight: '700',
+    fontWeight: '600',
     color: '#000000',
     letterSpacing: 0.5,
   },

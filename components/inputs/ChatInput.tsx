@@ -9,8 +9,9 @@ interface ChatInputProps extends Omit<TextInputProps, 'multiline'> {
   maxHeight?: number;
 }
 
-export function ChatInput({ onSend, maxHeight = 120, ...props }: ChatInputProps) {
+export function ChatInput({ onSend, maxHeight = 260, ...props }: ChatInputProps) {
   const [text, setText] = useState('');
+  const [contentHeight, setContentHeight] = useState(0);
 
   const handleSend = () => {
     if (text.trim()) {
@@ -23,13 +24,16 @@ export function ChatInput({ onSend, maxHeight = 120, ...props }: ChatInputProps)
     <View style={styles.container}>
       <View style={styles.inputRow}>
         <RNTextInput
-          style={styles.input}
+          style={[styles.input, { maxHeight }]}
           value={text}
           onChangeText={setText}
           multiline
-          scrollEnabled={false}
-          placeholder="Type your message..."
+          scrollEnabled={contentHeight > maxHeight}
+          placeholder="Ask any medical question..."
           placeholderTextColor={Colors.text.tertiary}
+          onContentSizeChange={(e) => {
+            setContentHeight(e.nativeEvent.contentSize.height);
+          }}
           {...props}
         />
         <SendButton onPress={handleSend} disabled={!text.trim()} />
@@ -52,7 +56,6 @@ const styles = StyleSheet.create({
   input: {
     flex: 1,
     minHeight: 44,
-    maxHeight: 260,
     borderWidth: 1,
     borderColor: Colors.border.primary,
     borderRadius: BorderRadius.lg,
