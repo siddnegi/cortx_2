@@ -11,7 +11,6 @@ interface ChatInputProps extends Omit<TextInputProps, 'multiline'> {
 
 export function ChatInput({ onSend, maxHeight = 260, ...props }: ChatInputProps) {
   const [text, setText] = useState('');
-  const [contentHeight, setContentHeight] = useState(0);
 
   const handleSend = () => {
     if (text.trim()) {
@@ -28,12 +27,8 @@ export function ChatInput({ onSend, maxHeight = 260, ...props }: ChatInputProps)
           value={text}
           onChangeText={setText}
           multiline
-          scrollEnabled={contentHeight > maxHeight}
           placeholder="Ask any medical question..."
           placeholderTextColor={Colors.text.tertiary}
-          onContentSizeChange={(e) => {
-            setContentHeight(e.nativeEvent.contentSize.height);
-          }}
           {...props}
         />
         <SendButton onPress={handleSend} disabled={!text.trim()} />

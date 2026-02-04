@@ -12,7 +12,7 @@ interface ReferenceCardProps {
 }
 
 export function ReferenceCard({ reference, index }: ReferenceCardProps) {
-  const handleDOIPress = async () => {
+  const handleTitlePress = async () => {
     if (reference.doi) {
       await WebBrowser.openBrowserAsync(`https://doi.org/${reference.doi}`);
     }
@@ -20,53 +20,48 @@ export function ReferenceCard({ reference, index }: ReferenceCardProps) {
 
   return (
     <Card variant="outlined" style={styles.card}>
-      {/* Index Number */}
-      <View style={styles.indexBadge}>
-        <Text style={styles.indexText}>[{index}]</Text>
+      {/* Title with embedded link and inline citation number */}
+      <TouchableOpacity onPress={handleTitlePress} activeOpacity={0.7}>
+        <View style={styles.titleContainer}>
+          <Text style={styles.indexText}>[{index}] </Text>
+          <Text style={styles.title} numberOfLines={2}>
+            {reference.title}
+          </Text>
+        </View>
+      </TouchableOpacity>
+
+      {/* Content aligned with title */}
+      <View style={styles.contentContainer}>
+        {/* Authors */}
+        <Text style={styles.authors} numberOfLines={1}>
+          {reference.authors}
+        </Text>
+
+        {/* Journal Info */}
+        <View style={styles.metaContainer}>
+          <Text style={styles.journal}>{reference.journal}</Text>
+          {reference.pub_date && (
+            <Text style={styles.date}>{reference.pub_date}</Text>
+          )}
+        </View>
+
+        {/* Metrics */}
+        <View style={styles.metricsContainer}>
+          {reference.citations !== undefined && (
+            <View style={styles.metric}>
+              <Ionicons name="document-text-outline" size={14} color={Colors.text.secondary} />
+              <Text style={styles.metricText}>{reference.citations} citations</Text>
+            </View>
+          )}
+          
+          {reference.quartile && (
+            <View style={styles.metric}>
+              <Ionicons name="bar-chart-outline" size={14} color={Colors.text.secondary} />
+              <Text style={styles.metricText}>{reference.quartile}</Text>
+            </View>
+          )}
+        </View>
       </View>
-
-      {/* Title */}
-      <Text style={styles.title} numberOfLines={2}>
-        {reference.title}
-      </Text>
-
-      {/* Authors */}
-      <Text style={styles.authors} numberOfLines={1}>
-        {reference.authors}
-      </Text>
-
-      {/* Journal Info */}
-      <View style={styles.metaContainer}>
-        <Text style={styles.journal}>{reference.journal}</Text>
-        {reference.pub_date && (
-          <Text style={styles.date}> • {reference.pub_date}</Text>
-        )}
-      </View>
-
-      {/* Metrics */}
-      <View style={styles.metricsContainer}>
-        {reference.citations !== undefined && (
-          <View style={styles.metric}>
-            <Ionicons name="document-text-outline" size={14} color={Colors.text.secondary} />
-            <Text style={styles.metricText}>{reference.citations} citations</Text>
-          </View>
-        )}
-        
-        {reference.quartile && (
-          <View style={styles.metric}>
-            <Ionicons name="bar-chart-outline" size={14} color={Colors.text.secondary} />
-            <Text style={styles.metricText}>{reference.quartile}</Text>
-          </View>
-        )}
-      </View>
-
-      {/* DOI Link */}
-      {reference.doi && (
-        <TouchableOpacity style={styles.doiButton} onPress={handleDOIPress}>
-          <Ionicons name="link-outline" size={16} color={Colors.accent} />
-          <Text style={styles.doiText}>View Paper</Text>
-        </TouchableOpacity>
-      )}
     </Card>
   );
 }
@@ -75,24 +70,24 @@ const styles = StyleSheet.create({
   card: {
     marginVertical: Spacing.sm,
   },
-  indexBadge: {
-    alignSelf: 'flex-start',
-    backgroundColor: Colors.background.secondary,
-    paddingHorizontal: Spacing.sm,
-    paddingVertical: Spacing.xs,
-    borderRadius: BorderRadius.sm,
-    marginBottom: Spacing.sm,
+  titleContainer: {
+    flexDirection: 'row',
+    marginBottom: Spacing.xs,
   },
   indexText: {
-    ...Typography.caption,
+    ...Typography.body,
     fontWeight: '600',
-    color: Colors.text.secondary,
+    color: Colors.accent,
   },
   title: {
     ...Typography.body,
-    fontWeight: '600',
+    fontWeight: '400',
     color: Colors.text.primary,
-    marginBottom: Spacing.xs,
+    flex: 1,
+    textDecorationLine: 'underline',
+  },
+  contentContainer: {
+    marginLeft: 24, // Aligns with title text after "[1] "
   },
   authors: {
     ...Typography.caption,
@@ -100,23 +95,21 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.xs,
   },
   metaContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
     marginBottom: Spacing.sm,
   },
   journal: {
     ...Typography.caption,
     color: Colors.text.secondary,
     fontStyle: 'italic',
+    marginBottom: Spacing.xs,
   },
   date: {
     ...Typography.caption,
-    color: Colors.text.tertiary,
+    color: Colors.text.secondary,
   },
   metricsContainer: {
     flexDirection: 'row',
     gap: Spacing.md,
-    marginBottom: Spacing.sm,
   },
   metric: {
     flexDirection: 'row',
@@ -126,18 +119,5 @@ const styles = StyleSheet.create({
   metricText: {
     ...Typography.small,
     color: Colors.text.secondary,
-  },
-  doiButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.xs,
-    paddingTop: Spacing.sm,
-    borderTopWidth: 1,
-    borderTopColor: Colors.border.secondary,
-  },
-  doiText: {
-    ...Typography.caption,
-    color: Colors.accent,
-    fontWeight: '600',
   },
 });

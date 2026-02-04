@@ -13,7 +13,7 @@ interface HeaderProps {
 export function Header({ showMenu = false, showProfile = false }: HeaderProps) {
   const router = useRouter();
   const navigation = useNavigation();
-  const { user, signOut } = useAuth();
+  const { user, logout } = useAuth();
 
   const handleMenuPress = () => {
     navigation.dispatch(DrawerActions.openDrawer());
@@ -47,7 +47,7 @@ export function Header({ showMenu = false, showProfile = false }: HeaderProps) {
 
       <View style={styles.rightSection}>
         {showProfile && (
-          <TouchableOpacity onPress={signOut} style={styles.iconButton}>
+          <TouchableOpacity onPress={logout} style={styles.iconButton}>
             <Ionicons name="log-out-outline" size={24} color="#000000" />
           </TouchableOpacity>
         )}
