@@ -3,6 +3,7 @@ import { View, TextInput as RNTextInput, Text, StyleSheet, TextInputProps } from
 import { useState } from 'react';
 import { Colors, Typography, BorderRadius, Spacing } from '@/constants/theme';
 import { SendButton } from '@/components/buttons/SendButton';
+import { AddButton } from '@/components/buttons/AddButton';
 
 interface ChatInputProps extends Omit<TextInputProps, 'multiline'> {
   onSend: (text: string) => void;
@@ -19,9 +20,15 @@ export function ChatInput({ onSend, maxHeight = 260, ...props }: ChatInputProps)
     }
   };
 
+  const handleAdd = () => {
+    // TODO: Implement add action (e.g., open attachment picker)
+    console.log('Add button pressed');
+  };
+
   return (
     <View style={styles.container}>
       <View style={styles.inputRow}>
+        <AddButton onPress={handleAdd} />
         <RNTextInput
           style={[styles.input, { maxHeight }]}
           value={text}
