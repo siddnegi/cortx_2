@@ -1,9 +1,12 @@
 //AI message bubble component
 import { View, Text, StyleSheet } from 'react-native';
+import { useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors, Typography, BorderRadius, Spacing } from '@/constants/theme';
 import { Reference } from '@/types';
 import { ReferenceCard } from '@/components/cards/ReferenceCard';
+import { IconButton } from '@/components/buttons/IconButton';
+import { AnswerFeedbackForm } from '@/components/forms/AnswerFeedbackForm';
 
 interface AIMessageProps {
   content: string;
@@ -12,9 +15,54 @@ interface AIMessageProps {
 }
 
 export function AIMessage({ content, timestamp, references }: AIMessageProps) {
+  const [feedbackModalVisible, setFeedbackModalVisible] = useState(false);
+  const [feedbackType, setFeedbackType] = useState<'positive' | 'negative'>('positive');
+
+  const handleThumbsUp = () => {
+    setFeedbackType('positive');
+    setFeedbackModalVisible(true);
+  };
+
+  const handleThumbsDown = () => {
+    setFeedbackType('negative');
+    setFeedbackModalVisible(true);
+  };
+
+  const handleFeedbackSubmit = (data: { selectedOptions: string[]; additionalInfo: string }) => {
+    // TODO: Send feedback to backend
+    console.log('Feedback submitted:', { type: feedbackType, ...data });
+  };
+
+  const handleCopy = () => {
+    //TODO: Copy content to clipboard
+    console.log ('Copy button pressed');
+  }
+
   return (
     <View style={styles.container}>
       <Text style={styles.content}>{content}</Text>
+      
+      {/* Feedback & Copy Buttons */}
+      <View style={styles.feedbackContainer}>
+        <IconButton 
+          icon="thumbs-up-sharp" 
+          onPress={handleThumbsUp}
+          size={16}
+          color={Colors.text.secondary}
+        />
+        <IconButton 
+          icon="thumbs-down-sharp" 
+          onPress={handleThumbsDown}
+          size={16}
+          color={Colors.text.secondary}
+        />
+        <IconButton 
+          icon="copy-outline" 
+          onPress={handleCopy}
+          size={16}
+          color={Colors.text.secondary}
+        />
+      </View>
       
       {/* References Section */}
       {references && references.length > 0 && (
@@ -32,6 +80,14 @@ export function AIMessage({ content, timestamp, references }: AIMessageProps) {
           ))}
         </View>
       )}
+
+      {/* Feedback Form Modal */}
+      <AnswerFeedbackForm
+        visible={feedbackModalVisible}
+        onClose={() => setFeedbackModalVisible(false)}
+        feedbackType={feedbackType}
+        onSubmit={handleFeedbackSubmit}
+      />
     </View>
   );
 }
@@ -43,6 +99,12 @@ const styles = StyleSheet.create({
   content: {
     ...Typography.body,
     color: Colors.text.primary,
+  },
+  feedbackContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.xs,
+    marginTop: Spacing.md,
   },
   timestamp: {
     ...Typography.small,
