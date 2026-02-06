@@ -14,7 +14,7 @@ interface ReferenceCardProps {
 export function ReferenceCard({ reference, index }: ReferenceCardProps) {
   const handleTitlePress = async () => {
     if (reference.doi) {
-      await WebBrowser.openBrowserAsync(`https://doi.org/${reference.doi}`);
+      await WebBrowser.openBrowserAsync(`https://doi.org/${reference.doi}`); //mock doi link, replace with actual doi 
     }
   };
 
@@ -88,6 +88,7 @@ const styles = StyleSheet.create({
   },
   contentContainer: {
     marginLeft: 24, // Aligns with title text after "[1] "
+    flex: 1,
   },
   authors: {
     ...Typography.caption,
@@ -96,12 +97,14 @@ const styles = StyleSheet.create({
   },
   metaContainer: {
     marginBottom: Spacing.sm,
+    flexShrink: 1,
   },
   journal: {
     ...Typography.caption,
     color: Colors.text.secondary,
     fontStyle: 'italic',
     marginBottom: Spacing.xs,
+    flexWrap: 'wrap',
   },
   date: {
     ...Typography.caption,

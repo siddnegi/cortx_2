@@ -1,3 +1,4 @@
+//otp screen, common for both signup and login
 import { SafeAreaView, StyleSheet, KeyboardAvoidingView, Platform, Alert } from 'react-native';
 import { useState, useEffect } from 'react';
 import { useRouter, useLocalSearchParams } from 'expo-router';
@@ -73,6 +74,7 @@ export default function OTP() {
         style={styles.keyboardAvoid}
       >
         <OTPForm
+          email={email} // <-- Add this line
           onSubmit={handleVerifyOTP}
           onResend={handleResendOTP}
           loading={loading}
