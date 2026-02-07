@@ -3,5 +3,5 @@ export { PrimaryButton } from './PrimaryButton';
 export { SecondaryButton } from './SecondaryButton';
 export { IconButton } from './IconButton';
 export { SendButton } from './SendButton';
-export { TextButton } from './TextButton';
+export { TextButton, SmallTextButton } from './TextButton';
 export { AddButton } from './AddButton';

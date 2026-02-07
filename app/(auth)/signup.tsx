@@ -3,6 +3,8 @@ import { useState } from 'react';
 import { useRouter } from 'expo-router';
 import { Header } from '@/components/navigation/Header';
 import { SignupForm, type SignupFormData } from '@/components/forms/SignupForm';
+import { TermsModal } from '@/components/modal/Terms';
+import { PrivacyPolicyModal } from '@/components/modal/PrivacyPolicy';
 import { useAuth } from '@/contexts/AuthContext';
 import { Colors } from '@/constants/theme';
 
@@ -10,6 +12,8 @@ export default function Signup() {
   const router = useRouter();
   const { register } = useAuth();
   const [loading, setLoading] = useState(false);
+  const [showTermsModal, setShowTermsModal] = useState(false);
+  const [showPrivacyModal, setShowPrivacyModal] = useState(false);
 
   const handleSignup = async (data: SignupFormData) => {
     setLoading(true);
@@ -29,6 +33,16 @@ export default function Signup() {
     router.push('/(auth)/login');
   };
 
+  const handleTermsPress = () => {
+    console.log('Terms button clicked');
+    setShowTermsModal(true);
+  };
+
+  const handlePrivacyPress = () => {
+    console.log('Privacy button clicked');
+    setShowPrivacyModal(true);
+  };
+
   return (
     <SafeAreaView style={styles.container}>
       <Header />
@@ -39,9 +53,21 @@ export default function Signup() {
         <SignupForm
           onSubmit={handleSignup}
           onLoginPress={handleLoginPress}
+          onTermsPress={handleTermsPress}
+          onPrivacyPress={handlePrivacyPress}
           loading={loading}
         />
       </KeyboardAvoidingView>
+
+      <TermsModal
+        visible={showTermsModal}
+        onClose={() => setShowTermsModal(false)}
+      />
+
+      <PrivacyPolicyModal
+        visible={showPrivacyModal}
+        onClose={() => setShowPrivacyModal(false)}
+      />
     </SafeAreaView>
   );
 }

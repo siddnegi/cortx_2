@@ -1,7 +1,10 @@
 import { View, Text, StyleSheet, ScrollView } from 'react-native';
 import { useState } from 'react';
-import { EmailInput, TextInput, Dropdown, Checkbox, type DropdownOption } from '@/components/inputs';
-import { PrimaryButton, TextButton } from '@/components/buttons';
+import { TextInput } from '@/components/inputs/TextInput';
+import { EmailInput } from '@/components/inputs/EmailInput';
+import { Dropdown, DropdownOption } from '@/components/inputs/Dropdown';
+import { Checkbox } from '@/components/inputs/Checkbox';
+import { PrimaryButton, TextButton, SmallTextButton } from '@/components/buttons';
 import { Spacing, Typography, Colors } from '@/constants/theme';
 
 export interface SignupFormData {
@@ -17,6 +20,8 @@ export interface SignupFormData {
 interface SignupFormProps {
   onSubmit: (data: SignupFormData) => void;
   onLoginPress: () => void;
+  onTermsPress?: () => void;
+  onPrivacyPress?: () => void;
   loading?: boolean;
 }
 
@@ -73,7 +78,7 @@ const HEAR_ABOUT_US_OPTIONS: DropdownOption[] = [
   { label: 'Other', value: 'other' },
 ];
 
-export function SignupForm({ onSubmit, onLoginPress, loading = false }: SignupFormProps) {
+export function SignupForm({ onSubmit, onLoginPress, onTermsPress, onPrivacyPress, loading = false }: SignupFormProps) {
   const [email, setEmail] = useState('');
   const [fullName, setFullName] = useState('');
   const [specialty, setSpecialty] = useState('');
@@ -90,7 +95,7 @@ export function SignupForm({ onSubmit, onLoginPress, loading = false }: SignupFo
   };
 
   const validateForm = (): boolean => {
-    const newErrors: Partial<Record<keyof SignupFormData | 'attestation' | 'terms', string>> = {};
+    const newErrors: Partial<Record<keyof SignupFormData | 'attestation' | 'terms' | 'hearAboutUsOther', string>> = {};
 
     if (!fullName.trim()) {
       newErrors.fullName = 'Full name is required';
@@ -282,6 +287,20 @@ export function SignupForm({ onSubmit, onLoginPress, loading = false }: SignupFo
           disabled={loading}
         />
       </View>
+
+      <View style={styles.legalLinksRow}>
+        <SmallTextButton
+          title="Privacy Policy"
+          onPress={onPrivacyPress || (() => {})}
+          disabled={loading}
+        />
+        <Text style={styles.separator}>  •  </Text>
+        <SmallTextButton
+          title="Terms of Use"
+          onPress={onTermsPress || (() => {})}
+          disabled={loading}
+        />
+      </View>
     </ScrollView>
   );
 }
@@ -328,6 +347,16 @@ const styles = StyleSheet.create({
   },
   footerText: {
     ...Typography.body,
+    color: Colors.text.secondary,
+  },
+  legalLinksRow: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginTop: Spacing.xs,
+  },
+  separator: {
+    fontSize: 12,
     color: Colors.text.secondary,
   },
 });
