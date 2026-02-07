@@ -146,9 +146,8 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.md,
   },
   label: {
-    fontSize: 14,
-    fontWeight: '500',
-    color: Colors.text.primary,
+    ...Typography.body,
+    color: Colors.text.secondary,
     marginBottom: Spacing.xs,
   },
   dropdown: {

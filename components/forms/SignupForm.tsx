@@ -21,29 +21,48 @@ interface SignupFormProps {
 }
 
 const SPECIALTY_OPTIONS: DropdownOption[] = [
+  { label: 'Allergy & Immunology', value: 'allergy_immunology' },
   { label: 'Anesthesiology', value: 'anesthesiology' },
   { label: 'Cardiology', value: 'cardiology' },
+  { label: 'Critical & Intensive Care', value: 'critical_intensive_care' },
   { label: 'Dermatology', value: 'dermatology' },
   { label: 'Emergency Medicine', value: 'emergency_medicine' },
   { label: 'Endocrinology', value: 'endocrinology' },
   { label: 'Family Medicine', value: 'family_medicine' },
   { label: 'Gastroenterology', value: 'gastroenterology' },
-  { label: 'General Surgery', value: 'general_surgery' },
+  { label: 'General Practitioner', value: 'general_practitioner' },
+  { label: 'Genetics', value: 'genetics' },
+  { label: 'Geriatrics', value: 'geriatrics' },
+  { label: 'Infectious Disease', value: 'infectious_disease' },
   { label: 'Internal Medicine', value: 'internal_medicine' },
-  { label: 'Neurology', value: 'neurology' },
-  { label: 'Obstetrics & Gynecology', value: 'obgyn' },
-  { label: 'Oncology', value: 'oncology' },
+  { label: 'Nephrology', value: 'nephrology' },
+  { label: 'Nursing', value: 'nursing' },
+  { label: 'Obstetric & Gynecology', value: 'obgyn' },
+  { label: 'Oncology / Hematology', value: 'oncology_hematology' },
   { label: 'Ophthalmology', value: 'ophthalmology' },
   { label: 'Orthopedics', value: 'orthopedics' },
+  { label: 'Otolaryngology', value: 'otolaryngology' },
+  { label: 'Pain Management', value: 'pain_management' },
+  { label: 'Pathology', value: 'pathology' },
   { label: 'Pediatrics', value: 'pediatrics' },
+  { label: 'Pharmacy', value: 'pharmacy' },
+  { label: 'Physical Medicine and Rehab', value: 'physical_medicine_rehab' },
+  { label: 'Primary Care', value: 'primary_care' },
   { label: 'Psychiatry', value: 'psychiatry' },
-  { label: 'Radiology', value: 'radiology' },
+  { label: 'Pulmonology', value: 'pulmonology' },
+  { label: 'Radiation Oncology', value: 'radiation_oncology' },
+  { label: 'Rheumatology', value: 'rheumatology' },
+  { label: 'Surgery', value: 'surgery' },
+  { label: 'Surgical Oncology', value: 'surgical_oncology' },
+  { label: 'Transplantation', value: 'transplantation' },
   { label: 'Urology', value: 'urology' },
   { label: 'Other', value: 'other' },
 ];
 
 const HEAR_ABOUT_US_OPTIONS: DropdownOption[] = [
-  { label: 'From a physician friend / colleague', value: 'colleague' },
+  { label: 'From a physician friend / colleague', value: 'physician' },
+  { label: 'From a non physician friend / colleague', value: 'non_physician' },
+  { label: 'From a CortX representative', value: 'cortx_rep' },
   { label: 'Instagram', value: 'instagram' },
   { label: 'LinkedIn', value: 'linkedin' },
   { label: 'Twitter/X', value: 'twitter' },
@@ -60,9 +79,10 @@ export function SignupForm({ onSubmit, onLoginPress, loading = false }: SignupFo
   const [specialty, setSpecialty] = useState('');
   const [medicalCouncilNumber, setMedicalCouncilNumber] = useState('');
   const [hearAboutUs, setHearAboutUs] = useState('');
+  const [hearAboutUsOther, setHearAboutUsOther] = useState('');
   const [attestLicensed, setAttestLicensed] = useState(false);
   const [acceptTerms, setAcceptTerms] = useState(false);
-  const [errors, setErrors] = useState<Partial<Record<keyof SignupFormData | 'attestation' | 'terms', string>>>({});
+  const [errors, setErrors] = useState<Partial<Record<keyof SignupFormData | 'attestation' | 'terms' | 'hearAboutUsOther', string>>>({});
 
   const validateEmail = (email: string): boolean => {
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -92,8 +112,11 @@ export function SignupForm({ onSubmit, onLoginPress, loading = false }: SignupFo
       newErrors.medicalCouncilNumber = 'Medical Council Number is required';
     }
 
+
     if (!hearAboutUs) {
       newErrors.hearAboutUs = 'Please let us know how you heard about us';
+    } else if (hearAboutUs === 'other' && !hearAboutUsOther.trim()) {
+      newErrors.hearAboutUsOther = 'Please specify your source';
     }
 
     if (!attestLicensed) {
@@ -115,7 +138,7 @@ export function SignupForm({ onSubmit, onLoginPress, loading = false }: SignupFo
         fullName: fullName.trim(),
         specialty: specialty,
         medicalCouncilNumber: medicalCouncilNumber.trim(),
-        hearAboutUs: hearAboutUs,
+        hearAboutUs: hearAboutUs === 'other' ? hearAboutUsOther.trim() : hearAboutUs,
         attestLicensed,
         acceptTerms,
       });
@@ -190,6 +213,7 @@ export function SignupForm({ onSubmit, onLoginPress, loading = false }: SignupFo
         autoCapitalize="characters"
       />
 
+
       <Dropdown
         label="How did you hear about us?"
         placeholder="Select an option"
@@ -197,11 +221,26 @@ export function SignupForm({ onSubmit, onLoginPress, loading = false }: SignupFo
         options={HEAR_ABOUT_US_OPTIONS}
         onValueChange={(value) => {
           setHearAboutUs(value);
-          setErrors({ ...errors, hearAboutUs: undefined });
+          setErrors({ ...errors, hearAboutUs: undefined, hearAboutUsOther: undefined });
+          if (value !== 'other') setHearAboutUsOther('');
         }}
         error={errors.hearAboutUs}
         disabled={loading}
       />
+
+      {hearAboutUs === 'other' && (
+        <TextInput
+          label="Please specify other source"
+          placeholder="Enter your source"
+          value={hearAboutUsOther}
+          onChangeText={(text) => {
+            setHearAboutUsOther(text);
+            setErrors({ ...errors, hearAboutUsOther: undefined });
+          }}
+          error={errors.hearAboutUsOther}
+          editable={!loading}
+        />
+      )}
 
       <View style={styles.checkboxSection}>
         <Checkbox

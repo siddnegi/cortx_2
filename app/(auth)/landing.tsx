@@ -33,7 +33,7 @@ export default function Landing() {
           </View>
         </View>
 
-        <Text style={styles.footer}>
+        <Text style={styles.description}>
           For licensed healthcare professionals only
         </Text>
       </View>
