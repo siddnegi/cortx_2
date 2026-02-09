@@ -3,6 +3,7 @@ import { Header } from '@/components/navigation/Header';
 import { ChatInput } from '@/components/inputs/ChatInput';
 import { ReferenceCard } from '@/components/cards/ReferenceCard';
 import { UserMessage, AIMessage } from '@/components/chat';
+import { QueryLoading } from '@/components/loading/QueryLoading';
 
 export default function Chat() {
   const handleSend = (message: string) => {
@@ -74,6 +75,22 @@ const styles = StyleSheet.create({
   contentContainer: {
     padding: 24,
   },
+  cardSection: {
+    marginBottom: 24,
+  },
+  cardSpacing: {
+    marginBottom: 12,
+  },
+  cardText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#000000',
+    marginBottom: 4,
+  },
+  cardSubtext: {
+    fontSize: 14,
+    color: '#666666',
+  },
   placeholder: {
     fontSize: 24,
     fontWeight: '600',
@@ -98,5 +115,11 @@ const styles = StyleSheet.create({
     fontWeight: '400',
     color: '#000000',
     marginBottom: 12,
+  },
+  loadingSection: {
+    marginBottom: 24,
+    backgroundColor: '#f9f9f9',
+    padding: 16,
+    borderRadius: 8,
   },
 });
