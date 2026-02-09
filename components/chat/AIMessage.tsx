@@ -68,7 +68,7 @@ export function AIMessage({ content, timestamp, references }: AIMessageProps) {
       {references && references.length > 0 && (
         <View style={styles.referencesSection}>
           <View style={styles.referencesTitleContainer}>
-            <Ionicons name="book-outline" size={16} color="Primary" />
+            <Ionicons name="book-outline" size={16} color={Colors.primary} />
             <Text style={styles.referencesTitle}>References:</Text>
           </View>
           {references.map((reference, index) => (
