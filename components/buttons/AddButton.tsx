@@ -6,6 +6,66 @@ import { Colors, BorderRadius, Spacing, Typography } from '@/constants/theme';
 
 type AttachmentOption = 'image' | 'camera' | 'files';
 
+interface MenuItem {
+  icon: keyof typeof Ionicons.glyphMap;
+  label: string;
+  value: string;
+}
+
+interface AttachmentMenuProps {
+  visible: boolean;
+  onClose: () => void;
+  menuItems: MenuItem[];
+  onSelect: (value: string) => void;
+  buttonLayout: { x: number; y: number; width: number; height: number };
+}
+
+// Reusable menu component for selection options
+function AttachmentMenu({ visible, onClose, menuItems, onSelect, buttonLayout }: AttachmentMenuProps) {
+  const handleSelect = (value: string) => {
+    onClose();
+    onSelect(value);
+  };
+
+  return (
+    <Modal
+      visible={visible}
+      transparent
+      animationType="fade"
+      onRequestClose={onClose}
+    >
+      <Pressable 
+        style={styles.overlay}
+        onPress={onClose}
+      >
+        <View 
+          style={[
+            styles.menuContainer,
+            {
+              position: 'absolute',
+              left: buttonLayout.x,
+              top: buttonLayout.y - (menuItems.length * 60),
+            }
+          ]}
+        >
+          {menuItems.map((item, index) => (
+            <View key={item.value}>
+              <TouchableOpacity
+                style={styles.menuItem}
+                onPress={() => handleSelect(item.value)}
+              >
+                <Ionicons name={item.icon} size={24} color={Colors.text.primary} />
+                <Text style={styles.menuText}>{item.label}</Text>
+              </TouchableOpacity>
+              {index < menuItems.length - 1 && <View style={styles.separator} />}
+            </View>
+          ))}
+        </View>
+      </Pressable>
+    </Modal>
+  );
+}
+
 interface AddButtonProps {
   onPress: (option: AttachmentOption) => void;
   disabled?: boolean;
@@ -16,6 +76,13 @@ export function AddButton({ onPress, disabled = false }: AddButtonProps) {
   const [buttonLayout, setButtonLayout] = useState({ x: 0, y: 0, width: 0, height: 0 });
   const buttonRef = useRef<View>(null);
 
+  // Default menu items for attachment options
+  const menuItems: MenuItem[] = [
+    { icon: 'image-outline', label: 'Image', value: 'image' },
+    { icon: 'camera-outline', label: 'Camera', value: 'camera' },
+    { icon: 'document-outline', label: 'Files', value: 'files' },
+  ];
+
   const handleButtonPress = () => {
     buttonRef.current?.measure((x, y, width, height, pageX, pageY) => {
       setButtonLayout({ x: pageX, y: pageY, width, height });
@@ -23,9 +90,8 @@ export function AddButton({ onPress, disabled = false }: AddButtonProps) {
     });
   };
 
-  const handleOptionPress = (option: AttachmentOption) => {
-    setShowMenu(false);
-    onPress(option);
+  const handleOptionPress = (value: string) => {
+    onPress(value as AttachmentOption);
   };
 
   return (
@@ -45,56 +111,13 @@ export function AddButton({ onPress, disabled = false }: AddButtonProps) {
         </TouchableOpacity>
       </View>
 
-      <Modal
+      <AttachmentMenu
         visible={showMenu}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setShowMenu(false)}
-      >
-        <Pressable 
-          style={styles.overlay}
-          onPress={() => setShowMenu(false)}
-        >
-          <View 
-            style={[
-              styles.menuContainer,
-              {
-                position: 'absolute',
-                left: buttonLayout.x,
-                top: buttonLayout.y - 160,
-              }
-            ]}
-          >
-            <TouchableOpacity
-              style={styles.menuItem}
-              onPress={() => handleOptionPress('image')}
-            >
-              <Ionicons name="image-outline" size={24} color={Colors.text.primary} />
-              <Text style={styles.menuText}>Image</Text>
-            </TouchableOpacity>
-
-            <View style={styles.separator} />
-
-            <TouchableOpacity
-              style={styles.menuItem}
-              onPress={() => handleOptionPress('camera')}
-            >
-              <Ionicons name="camera-outline" size={24} color={Colors.text.primary} />
-              <Text style={styles.menuText}>Camera</Text>
-            </TouchableOpacity>
-
-            <View style={styles.separator} />
-
-            <TouchableOpacity
-              style={styles.menuItem}
-              onPress={() => handleOptionPress('files')}
-            >
-              <Ionicons name="document-outline" size={24} color={Colors.text.primary} />
-              <Text style={styles.menuText}>Files</Text>
-            </TouchableOpacity>
-          </View>
-        </Pressable>
-      </Modal>
+        onClose={() => setShowMenu(false)}
+        menuItems={menuItems}
+        onSelect={handleOptionPress}
+        buttonLayout={buttonLayout}
+      />
     </>
   );
 }

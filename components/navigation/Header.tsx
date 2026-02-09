@@ -108,11 +108,7 @@ export function Header({ showMenu = false, showProfile = false }: HeaderProps) {
         </TouchableOpacity>
 
         <View style={styles.rightSection}>
-          {showProfile && (
-            <TouchableOpacity onPress={logout} style={styles.iconButton}>
-              <Ionicons name="log-out-outline" size={24} color="#000000" />
-            </TouchableOpacity>
-          )}
+          {/* Removed log out button from header */}
         </View>
       </View>
 

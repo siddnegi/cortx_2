@@ -8,6 +8,8 @@ export default function MainLayout() {
         screenOptions={{
           headerShown: false,
           drawerType: 'slide',
+          overlayColor: 'transparent',
+          sceneContainerStyle: { backgroundColor: 'transparent' },
         }}
       >
         <Drawer.Screen
