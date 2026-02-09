@@ -1,6 +1,8 @@
 
-import { View, Text, SafeAreaView, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, Text, SafeAreaView, StyleSheet } from 'react-native';
 import { Header } from '@/components/navigation/Header';
+import { SecondaryButton } from '@/components/buttons/SecondaryButton';
+import { TextButton } from '@/components/buttons/TextButton';
 
 export default function Profile() {
   // Mock user data
@@ -26,15 +28,23 @@ export default function Profile() {
           <Text style={styles.value}>{user.councilNumber}</Text>
         </View>
         <View style={styles.buttonBox}>
-          <TouchableOpacity style={styles.button}>
-            <Text style={styles.buttonText}>Privacy Policy</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.button}>
-            <Text style={styles.buttonText}>Terms of Use</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={[styles.button, styles.logoutButton]}>
-            <Text style={[styles.buttonText, styles.logoutText]}>Log Out</Text>
-          </TouchableOpacity>
+          <SecondaryButton
+            title="Privacy Policy"
+            onPress={() => console.log('Privacy Policy pressed')}
+            fullWidth
+          />
+          <View style={styles.buttonSpacing} />
+          <SecondaryButton
+            title="Terms of Use"
+            onPress={() => console.log('Terms of Use pressed')}
+            fullWidth
+          />
+          <View style={styles.buttonSpacing} />
+          <TextButton
+            title="Log Out"
+            onPress={() => console.log('Log Out pressed')}
+            color="#d32f2f"
+          />
         </View>
       </View>
     </SafeAreaView>
@@ -80,23 +90,7 @@ const styles = StyleSheet.create({
     width: '100%',
     marginBottom: 24,
   },
-  button: {
-    backgroundColor: '#f0f0f0',
-    borderRadius: 8,
-    paddingVertical: 16,
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-  buttonText: {
-    fontSize: 16,
-    color: '#333',
-    fontWeight: '500',
-  },
-  logoutButton: {
-    backgroundColor: '#ffeaea',
-  },
-  logoutText: {
-    color: '#d32f2f',
-    fontWeight: '700',
+  buttonSpacing: {
+    height: 12,
   },
 });

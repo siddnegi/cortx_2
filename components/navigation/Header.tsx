@@ -65,8 +65,7 @@ export function Header({ showMenu = false, showProfile = false }: HeaderProps) {
   };
 
   const handleNewSessionPress = () => {
-    // TODO: Start a new session/chat
-    console.log('New session pressed');
+    router.push('/(main)/chat');
     setSidePanelVisible(false);
   };
 
